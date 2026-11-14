@@ -464,7 +464,7 @@ export default function AajTakNavbar() {
                                                     className="flex items-start gap-3 p-3 pr-8"
                                                 >
                                                     <Image 
-                                                        src={news.image || '/favicon.png'} 
+                                                        src={news.image || '/icon.png'} 
                                                         alt={news.title || "News"} 
                                                         title={news.title || "News"}
                                                         width={80} 

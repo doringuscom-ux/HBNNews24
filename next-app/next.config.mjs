@@ -3,6 +3,13 @@ const nextConfig = {
     // Duplicate URLs -> one canonical URL (301) so Google does not split ranking
     async redirects() {
         return [
+            // www -> non-www so Google sees only one version of every page
+            {
+                source: '/:path*',
+                has: [{ type: 'host', value: 'www.hbnnews24.com' }],
+                destination: 'https://hbnnews24.com/:path*',
+                permanent: true,
+            },
             { source: '/aboutus', destination: '/about', permanent: true },
             { source: '/contactus', destination: '/contact', permanent: true },
             { source: '/privacypolicy', destination: '/privacy-policy', permanent: true },

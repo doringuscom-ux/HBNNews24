@@ -134,9 +134,9 @@ export default async function RootLayout({ children }) {
     url: siteUrl,
     logo: {
       '@type': 'ImageObject',
-      url: `${siteUrl}/favicon.png`,
-      width: 512,
-      height: 512
+      url: `${siteUrl}/icon.png`,
+      width: 300,
+      height: 300
     },
     sameAs: [
       'https://x.com/HbnNews24',
@@ -156,7 +156,7 @@ export default async function RootLayout({ children }) {
       url: siteUrl,
       logo: {
         '@type': 'ImageObject',
-        url: `${siteUrl}/favicon.png`
+        url: `${siteUrl}/icon.png`
       }
     },
     potentialAction: {

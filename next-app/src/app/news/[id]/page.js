@@ -181,9 +181,21 @@ export default async function Page({ params }) {
 
   if (initialArticle) {
     const articleUrl = `${siteUrl}/news/${initialArticle.slug || initialArticle._id || id}`;
-    const categoryName = Array.isArray(initialArticle.category) 
-      ? (initialArticle.category[0] || 'News') 
-      : (initialArticle.category || 'News');
+    const catList = (Array.isArray(initialArticle.category) ? initialArticle.category : [initialArticle.category])
+      .filter(Boolean)
+      .map(c => String(c).toLowerCase().trim());
+    // Prefer a real section over generic tags like 'breaking' / 'superfast'
+    const primaryCat = catList.find(c => !['breaking', 'superfast'].includes(c)) || catList[0] || '';
+    const categoryName = primaryCat || 'News';
+    // Only link breadcrumb to section pages that actually exist (a 404 URL in schema hurts)
+    const CATEGORY_ROUTES = {
+      breaking: '/breaking-news', superfast: '/breaking-news',
+      punjab: '/punjab', haryana: '/haryana', delhi: '/delhi', national: '/national',
+      international: '/international', sports: '/sports', entertainment: '/entertainment',
+      technology: '/technology', business: '/business', lifestyle: '/lifestyle',
+      religion: '/religion', education: '/education', jobs: '/jobs',
+    };
+    const categoryPath = CATEGORY_ROUTES[primaryCat];
 
     newsArticleSchema = {
       '@context': 'https://schema.org',
@@ -194,7 +206,7 @@ export default async function Page({ params }) {
       },
       headline: initialArticle.title,
       description: initialArticle.metaDescription || initialArticle.description || (initialArticle.content ? initialArticle.content.replace(/<[^>]*>/g, '').substring(0, 160) : ''),
-      image: initialArticle.image ? [initialArticle.image.startsWith('http') ? initialArticle.image : `${siteUrl}${initialArticle.image.startsWith('/') ? '' : '/'}${initialArticle.image}`] : [`${siteUrl}/favicon.png`],
+      image: initialArticle.image ? [initialArticle.image.startsWith('http') ? initialArticle.image : `${siteUrl}${initialArticle.image.startsWith('/') ? '' : '/'}${initialArticle.image}`] : [`${siteUrl}/icon.png`],
       datePublished: initialArticle.createdAt ? new Date(initialArticle.createdAt).toISOString() : new Date().toISOString(),
       dateModified: initialArticle.updatedAt ? new Date(initialArticle.updatedAt).toISOString() : (initialArticle.createdAt ? new Date(initialArticle.createdAt).toISOString() : new Date().toISOString()),
       author: {
@@ -208,9 +220,9 @@ export default async function Page({ params }) {
         url: siteUrl,
         logo: {
           '@type': 'ImageObject',
-          url: `${siteUrl}/favicon.png`,
-          width: 512,
-          height: 512
+          url: `${siteUrl}/icon.png`,
+          width: 300,
+          height: 300
         }
       },
       articleSection: categoryName,
@@ -227,15 +239,15 @@ export default async function Page({ params }) {
           name: 'Home',
           item: siteUrl
         },
-        {
+        ...(categoryPath ? [{
           '@type': 'ListItem',
           position: 2,
-          name: categoryName,
-          item: `${siteUrl}/${categoryName.toLowerCase()}`
-        },
+          name: categoryName.charAt(0).toUpperCase() + categoryName.slice(1),
+          item: `${siteUrl}${categoryPath}`
+        }] : []),
         {
           '@type': 'ListItem',
-          position: 3,
+          position: categoryPath ? 3 : 2,
           name: initialArticle.title,
           item: articleUrl
         }
