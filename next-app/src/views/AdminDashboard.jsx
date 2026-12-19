@@ -164,6 +164,40 @@ const ImageCropModal = ({ isOpen, onClose, imageSrc, onUpload, isUploading, aspe
     );
 };
 
+// Search Console / Bing / Yandex site verification. Paste the code or the whole meta tag; the server
+// keeps only the content="..." value and the site adds it to every page's <head>.
+function SiteVerificationFields({ seoData, onChange }) {
+    const fields = [
+        { name: 'googleVerification', label: 'Google Search Console verification', hint: 'Search Console > Add property > HTML tag' },
+        { name: 'bingVerification', label: 'Bing Webmaster verification', hint: 'Bing Webmaster Tools > Add site > Meta tag (msvalidate.01)' },
+        { name: 'yandexVerification', label: 'Yandex verification', hint: 'Yandex Webmaster > Meta tag' },
+    ];
+    return (
+        <div className="mt-2 rounded-lg border border-gray-200 bg-gray-50 p-4">
+            <h4 className="text-sm font-bold text-gray-800 mb-1">Search Console & Webmaster Tools</h4>
+            <p className="text-xs text-gray-500 mb-4">
+                Paste the verification code or the whole meta tag, click Save, then press Verify in the tool.
+            </p>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {fields.map((f) => (
+                    <div key={f.name}>
+                        <label className="block text-sm font-semibold text-gray-700 mb-1.5">{f.label}</label>
+                        <input
+                            type="text"
+                            name={f.name}
+                            value={seoData[f.name] || ''}
+                            onChange={onChange}
+                            className="w-full border border-gray-300 rounded-lg shadow-sm p-2.5 text-sm focus:ring-2 focus:ring-red-500 outline-none bg-white"
+                            placeholder='<meta name="..." content="..." />'
+                        />
+                        <p className="text-xs text-gray-500 mt-1">{f.hint}</p>
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+}
+
 export default function AdminDashboard() {
     const editor = useRef(null);
     const submitStatusRef = useRef('published');
@@ -368,6 +402,9 @@ export default function AdminDashboard() {
     const [activityLogs, setActivityLogs] = useState([]);
     const [seoData, setSeoData] = useState({
         googleAnalyticsId: '',
+        googleVerification: '',
+        bingVerification: '',
+        yandexVerification: '',
         liveTvUrl: '',
         liveTvType: 'hls'
     });
@@ -962,6 +999,9 @@ export default function AdminDashboard() {
             if (data) {
                 setSeoData({
                     googleAnalyticsId: data.googleAnalyticsId || '',
+                    googleVerification: data.googleVerification || '',
+                    bingVerification: data.bingVerification || '',
+                    yandexVerification: data.yandexVerification || '',
                     liveTvUrl: data.liveTvUrl || '',
                     liveTvType: data.liveTvType || 'hls'
                 });
@@ -2023,6 +2063,7 @@ export default function AdminDashboard() {
                                         <input type="text" name="googleAnalyticsId" value={seoData.googleAnalyticsId} onChange={handleSeoChange} className="w-full border border-gray-300 rounded-lg shadow-sm p-2.5 text-sm focus:ring-2 focus:ring-red-500 outline-none" placeholder="G-XXXXXXXXXX" />
                                         <p className="text-xs text-gray-500 mt-1">Example: G-ABC123XYZ</p>
                                     </div>
+                                    <SiteVerificationFields seoData={seoData} onChange={handleSeoChange} />
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mt-2">
                                         <div>
                                             <label className="block text-sm font-semibold text-gray-700 mb-1.5">Live TV Player Type</label>
@@ -2151,6 +2192,7 @@ export default function AdminDashboard() {
                                         <input type="text" name="googleAnalyticsId" value={seoData.googleAnalyticsId} onChange={handleSeoChange} className="w-full border border-gray-300 rounded-lg shadow-sm p-2.5 text-sm focus:ring-2 focus:ring-red-500 outline-none" placeholder="G-XXXXXXXXXX" />
                                         <p className="text-xs text-gray-500 mt-1">This ID will be applied across the entire website.</p>
                                     </div>
+                                    <SiteVerificationFields seoData={seoData} onChange={handleSeoChange} />
                                 </div>
                             </div>
 
