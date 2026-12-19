@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/mongodb';
 import GlobalSeo from '@/models/GlobalSeo';
 import jwt from 'jsonwebtoken';
+import { revalidatePath } from 'next/cache';
 
 const verifyAuth = (req) => {
     const authHeader = req.headers.get('authorization');
@@ -60,6 +61,9 @@ export async function POST(req) {
             seo = new GlobalSeo(body);
             await seo.save();
         }
+        // Site-wide tags (verification codes, title, Analytics) live in the root layout: clear every cached
+        // page so a new Search Console code is on the site at once, not after the 15-minute page cache
+        revalidatePath('/', 'layout');
         return NextResponse.json({ message: 'SEO settings updated successfully', seo });
     } catch (error) {
         console.error('Error updating global SEO:', error);
