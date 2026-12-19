@@ -25,6 +25,10 @@ export async function generateMetadata({ params }) {
     if (!data) {
         data = await News.findOne({ slug: id }).lean();
     }
+    if (!data) {
+        // Articles saved as "url-slug-<slug>" (see next.config.mjs redirect)
+        data = await News.findOne({ slug: `url-slug-${id}` }).lean();
+    }
     
     if (data && data._id) {
       const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://hbnnews24.com';
@@ -90,7 +94,11 @@ export default async function Page({ params }) {
           const found = await News.findById(id).lean();
           if (found) return found;
         }
-        return await News.findOne({ slug: id }).lean();
+        return (
+          (await News.findOne({ slug: id }).lean()) ||
+          // Articles saved as "url-slug-<slug>" (see next.config.mjs redirect)
+          (await News.findOne({ slug: `url-slug-${id}` }).lean())
+        );
       })(),
       News.find(
         { 

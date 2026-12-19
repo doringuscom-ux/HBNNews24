@@ -3,6 +3,8 @@ import React from 'react';
 
 export const metadata = {
     title: 'Page Not Found - HBN24 News',
+    // Override the layout's "index, follow" so the 404 page sends a single noindex
+    robots: { index: false, follow: true },
 };
 
 export default function NotFound() {

@@ -1233,7 +1233,8 @@ export default function AdminDashboard() {
         let finalValue = type === 'checkbox' ? checked : value;
 
         if (name === 'slug' && typeof finalValue === 'string') {
-            finalValue = finalValue.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '').replace(/-+/g, '-');
+            finalValue = finalValue.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '').replace(/-+/g, '-')
+                .replace(/^(url-)?slug-/, ''); // a pasted "URL slug: ..." label is not part of the slug
         }
 
         setFormData(prev => {
