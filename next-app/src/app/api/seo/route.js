@@ -15,6 +15,13 @@ const verifyAuth = (req) => {
     }
 };
 
+// Accept either the bare code or the whole <meta ... content="CODE" /> tag pasted from Search Console
+const verificationCode = (value) => {
+    const text = String(value || '').trim();
+    const match = text.match(/content=["']([^"']+)["']/i);
+    return (match ? match[1] : text).replace(/[^A-Za-z0-9_\-]/g, '');
+};
+
 export async function GET() {
     try {
         await connectToDatabase();
@@ -42,6 +49,9 @@ export async function POST(req) {
             seo.metaKeywords = body.metaKeywords;
             seo.robots = body.robots;
             seo.googleAnalyticsId = body.googleAnalyticsId;
+            for (const key of ['googleVerification', 'bingVerification', 'yandexVerification']) {
+                if (body[key] !== undefined) seo[key] = verificationCode(body[key]);
+            }
             if (body.liveTvUrl !== undefined) seo.liveTvUrl = body.liveTvUrl;
             if (body.liveTvType !== undefined) seo.liveTvType = body.liveTvType;
             seo.updatedAt = Date.now();

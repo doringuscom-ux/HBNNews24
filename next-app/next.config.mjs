@@ -18,6 +18,8 @@ const nextConfig = {
             { source: '/factcheckpolicy', destination: '/fact-check-policy', permanent: true },
             { source: '/correctionspolicy', destination: '/corrections-policy', permanent: true },
             { source: '/breakingnewspage', destination: '/breaking-news', permanent: true },
+            // Two articles were saved with a pasted "url-slug-" prefix in the slug
+            { source: '/news/url-slug-:slug', destination: '/news/:slug', permanent: true },
         ];
     },
     typescript: {
