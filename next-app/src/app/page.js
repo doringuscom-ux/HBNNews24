@@ -23,6 +23,7 @@ export async function generateMetadata() {
           siteName: 'HBN24 News',
           locale: 'hi_IN',
           type: 'website',
+          images: [`${siteUrl}/logo.webp`],
         },
       };
     }
@@ -44,6 +45,7 @@ export async function generateMetadata() {
       siteName: 'HBN24 News',
       locale: 'hi_IN',
       type: 'website',
+      images: [`${siteUrl}/logo.webp`],
     },
   };
 }
