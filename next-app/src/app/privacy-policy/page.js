@@ -17,7 +17,7 @@ export async function generateMetadata() {
     }
   } catch (e) {}
   return {
-    title: 'Privacy Policy - HBN24 News',
+    title: 'Privacy Policy',
     alternates: { canonical: '/privacy-policy' },
   };
 }

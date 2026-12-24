@@ -17,7 +17,7 @@ export async function generateMetadata() {
     }
   } catch (e) {}
   return {
-    title: 'Editorial Policy - HBN24 News',
+    title: 'Editorial Policy',
     alternates: { canonical: '/editorial-policy' },
   };
 }

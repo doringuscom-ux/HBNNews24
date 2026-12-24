@@ -17,7 +17,7 @@ export async function generateMetadata() {
     }
   } catch (e) {}
   return {
-    title: 'Fact Check Policy - HBN24 News',
+    title: 'Fact Check Policy',
     alternates: { canonical: '/fact-check-policy' },
   };
 }

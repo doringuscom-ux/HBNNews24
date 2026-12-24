@@ -17,7 +17,7 @@ export async function generateMetadata() {
     }
   } catch (e) {}
   return {
-    title: 'Corrections Policy - HBN24 News',
+    title: 'Corrections Policy',
     alternates: { canonical: '/corrections-policy' },
   };
 }

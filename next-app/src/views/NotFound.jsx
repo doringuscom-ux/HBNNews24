@@ -8,7 +8,7 @@ const NotFound = () => {
     <>
       <Helmet>
         <meta name="robots" content="noindex" />
-        <title>Page Not Found - HBN24 News</title>
+        <title>Page Not Found - HBN News 24</title>
       </Helmet>
       <div className="flex flex-col items-center justify-center min-h-[70vh] bg-white px-4 text-center">
         <h1 className="text-9xl font-bold text-red-600">404</h1>

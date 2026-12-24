@@ -4,6 +4,24 @@ import Link from 'next/link';
 import { toJpeg } from 'html-to-image';
 import { FaInstagram, FaFacebook, FaFacebookF, FaWhatsapp, FaYoutube, FaTumblr, FaXTwitter, FaPinterest, FaLinkedin, FaGlobe } from 'react-icons/fa6';
 
+// Articles pasted from Google Docs / Gemini can carry broken attributes such as
+// `text',=""` or `sans-serif;"=""`. Browsers accept them, but html-to-image turns
+// the node into XML (SVG foreignObject), where an invalid attribute name makes
+// the whole image fail with "[object Event]". Strip those before rendering.
+const VALID_XML_ATTR = /^[A-Za-z_][A-Za-z0-9_.-]*$/;
+function stripBrokenAttributes(root, { dropStyles = false } = {}) {
+    if (!root) return;
+    const nodes = root.querySelectorAll ? [root, ...root.querySelectorAll('*')] : [];
+    nodes.forEach(el => {
+        if (!el.attributes) return;
+        Array.from(el.attributes).forEach(attr => {
+            if (!VALID_XML_ATTR.test(attr.name) || (dropStyles && attr.name === 'style')) {
+                el.removeAttribute(attr.name);
+            }
+        });
+    });
+}
+
 const SUDOKU_PUZZLES = [
     "530070000600195000098000060800060003400803001700020006060000280000419005000080079",
     "000260701680070090190004500820100040004602900050003028009300074040050036703018000",
@@ -453,6 +471,8 @@ export default function Epaper({ initialNews, initialSuvichar, initialPanchang }
             if (isFullArticle) {
                 const parser = new DOMParser();
                 doc = parser.parseFromString(item.content, 'text/html');
+                // Pasted inline styles (lab() colours, Google fonts) also fight the newspaper look
+                stripBrokenAttributes(doc.body, { dropStyles: true });
 
                 // Clean up empty tags and <br>s from WYSIWYG that cause extra spacing
                 doc.querySelectorAll('p, div, span').forEach(el => {
@@ -842,6 +862,7 @@ export default function Epaper({ initialNews, initialSuvichar, initialPanchang }
 
             // Clone article and clean it up
             const articleClone = articleElement.cloneNode(true);
+            stripBrokenAttributes(articleClone);
             const cuttingBtn = articleClone.querySelector('.cutting-btn');
             if (cuttingBtn) cuttingBtn.remove();
             const gameEl = articleClone.querySelector('.newspaper-game');

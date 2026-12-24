@@ -17,7 +17,7 @@ export async function generateMetadata() {
     }
   } catch (e) {}
   return {
-    title: 'Contact Us - HBN24 News',
+    title: 'Contact Us',
     alternates: { canonical: '/contact' },
   };
 }

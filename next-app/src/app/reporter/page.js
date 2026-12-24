@@ -26,7 +26,7 @@ export async function generateMetadata() {
   } catch (e) {}
 
   return {
-    title: 'Our Reporters & Journalists Directory | HBN News 24',
+    title: 'Our Reporters & Journalists Directory',
     description: 'Meet the dedicated journalists, field reporters, and editors delivering truthful, verified news 24x7 at HBN News 24.',
     robots: 'index, follow',
     alternates: {
