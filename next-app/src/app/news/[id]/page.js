@@ -220,7 +220,9 @@ export default async function Page({ params }) {
       author: {
         '@type': 'Person',
         name: initialArticle.author || 'HBN News 24 Team',
-        url: `${siteUrl}/authors`
+        // Point to the reporter's own profile (same link the byline uses) so Google
+        // can connect each article to a real person page.
+        url: `${siteUrl}/reporter/${encodeURIComponent((initialArticle.author || 'Admin').toLowerCase().replace(/\s+/g, '-'))}`
       },
       publisher: {
         '@type': 'NewsMediaOrganization',
