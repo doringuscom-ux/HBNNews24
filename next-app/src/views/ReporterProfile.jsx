@@ -24,7 +24,15 @@ export default function ReporterProfile({
         ? newsData[0].author 
         : (name ? decodeURIComponent(name).replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase()) : 'Reporter');
     
-    const authorBio = `${displayName} is a dedicated journalist and reporter for HBN News 24, committed to bringing you the most accurate and fastest news updates from ground zero.`;
+    // Bio built from real data (role, article count, main beats) instead of one generic line for everyone
+    const CATEGORY_HI = { punjab: 'पंजाब', haryana: 'हरियाणा', delhi: 'दिल्ली', national: 'देश', international: 'दुनिया', sports: 'खेल', entertainment: 'मनोरंजन', business: 'बिजनेस', technology: 'टेक्नोलॉजी', lifestyle: 'लाइफस्टाइल', religion: 'धर्म', education: 'शिक्षा', jobs: 'नौकरी' };
+    const beatCounts = {};
+    newsData.forEach(n => (n.category || []).forEach(c => { if (CATEGORY_HI[c]) beatCounts[c] = (beatCounts[c] || 0) + 1; }));
+    const topBeats = Object.entries(beatCounts).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([c]) => CATEGORY_HI[c]);
+    const role = initialProfile?.designation && initialProfile.designation !== 'Content Writer' ? initialProfile.designation : 'रिपोर्टर';
+    const authorBio = `${displayName} HBN News 24 में ${role} हैं।` +
+        (newsData.length ? ` यहां अब तक उनकी ${newsData.length}${newsData.length >= 60 ? '+' : ''} खबरें प्रकाशित हुई हैं` + (topBeats.length ? `, ज्यादातर ${topBeats.join(', ')} से जुड़ी।` : '।') : '') +
+        ` हर खबर हमारी संपादकीय नीति और फैक्ट-चेक नियमों के तहत प्रकाशित होती है।`;
     
     const getInitials = (fullName) => {
         if (!fullName) return 'R';

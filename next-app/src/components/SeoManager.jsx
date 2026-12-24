@@ -27,7 +27,7 @@ export default function SeoManager() {
     useEffect(() => {
         if (!isAdmin && !pathname.startsWith('/news/') && (globalSeo || pageSeoList.length > 0)) {
             const currentPageSeo = pageSeoList.find(p => p.pageUrl === pathname);
-            document.title = currentPageSeo?.metaTitle || globalSeo?.siteTitle || 'HBN24 News';
+            document.title = currentPageSeo?.metaTitle || globalSeo?.siteTitle || 'HBN News 24';
 
             let metaDesc = document.querySelector('meta[name="description"]');
             if (!metaDesc) {

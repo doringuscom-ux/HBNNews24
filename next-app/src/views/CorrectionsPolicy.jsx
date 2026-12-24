@@ -10,7 +10,7 @@ export default function CorrectionsPolicy() {
     return (
         <div className="bg-gray-50 min-h-screen py-12 px-4 sm:px-6 lg:px-8">
             <Helmet>
-                <title>Corrections Policy | HBN24 News</title>
+                <title>Corrections Policy | HBN News 24</title>
                 <meta name="description" content="Read our corrections policy. We are committed to transparency and accuracy." />
             </Helmet>
             <div className="max-w-4xl mx-auto bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
@@ -18,7 +18,7 @@ export default function CorrectionsPolicy() {
                     <h1 className="text-3xl md:text-4xl font-black text-white">Corrections Policy</h1>
                 </div>
                 <div className="p-8 prose prose-lg max-w-none text-gray-700">
-                    <p>At HBN24 News, we are committed to telling our readers when an error has been made, the magnitude of the error, and the correct information, as quickly as possible. This commitment and transparency apply to small errors as well as large ones.</p>
+                    <p>At HBN News 24, we are committed to telling our readers when an error has been made, the magnitude of the error, and the correct information, as quickly as possible. This commitment and transparency apply to small errors as well as large ones.</p>
                     
                     <h2 className="text-2xl font-bold text-gray-900 mt-8 mb-4">Our Commitment to Accuracy</h2>
                     <p>We strive for accuracy in all our reports. However, when mistakes happen, we believe it is our responsibility to correct them promptly and transparently.</p>

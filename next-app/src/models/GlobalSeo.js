@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 
 const globalSeoSchema = new mongoose.Schema({
-    siteTitle: { type: String, default: 'HBN24 News' },
+    siteTitle: { type: String, default: 'HBN News 24' },
     metaDescription: { type: String, default: '' },
     metaKeywords: { type: String, default: '' },
     robots: { type: String, default: 'index, follow' },

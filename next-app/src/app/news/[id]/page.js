@@ -34,7 +34,7 @@ export async function generateMetadata({ params }) {
       const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://hbnnews24.com';
       const articleUrl = `${siteUrl}/news/${data.slug || data._id || id}`;
       return {
-        title: data.metaTitle || data.title || 'HBN24 News',
+        title: data.metaTitle || data.title || 'HBN News 24',
         description: data.metaDescription || (data.description ? data.description.substring(0, 160) : ''),
         robots: {
           index: true,
@@ -74,7 +74,7 @@ export async function generateMetadata({ params }) {
     console.error('Error fetching metadata for article:', error);
   }
   return {
-    title: 'HBN24 News',
+    title: 'HBN News 24',
   };
 }
 

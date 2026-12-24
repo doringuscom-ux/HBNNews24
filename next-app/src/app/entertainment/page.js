@@ -22,7 +22,7 @@ export async function generateMetadata() {
     }
   } catch (e) {}
   return {
-    title: 'मनोरंजन (Entertainment) - HBN24 News',
+    title: 'मनोरंजन (Entertainment)',
     description: 'बॉलीवुड, हॉलीवुड, टीवी और मनोरंजन जगत की ताज़ा ख़बरें।',
     robots: 'index, follow',
     alternates: {

@@ -19,7 +19,7 @@ export async function generateMetadata() {
   } catch (e) {}
   return {
     alternates: { canonical: '/authors' },
-    title: 'Our Authors & Journalists | HBN News 24',
+    title: 'Our Authors & Journalists',
     description: 'Meet the dedicated journalists, field reporters, editors, and columnists delivering accurate, verified news daily at HBN News 24.',
   };
 }
