@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import dbConnect from '@/lib/mongodb';
 import Suvichar from '@/models/Suvichar';
 import { getAuthUser } from '@/utils/auth';
@@ -24,6 +25,7 @@ export async function POST(request) {
         const body = await request.json();
         const item = new Suvichar(body);
         await item.save();
+        revalidatePath('/epaper', 'page'); // show the new suvichar on the e-paper right away
         return NextResponse.json(item, { status: 201 });
     } catch (err) {
         return NextResponse.json({ message: 'Server error', error: err.message }, { status: 500 });

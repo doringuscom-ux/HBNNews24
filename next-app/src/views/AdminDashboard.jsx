@@ -1201,8 +1201,10 @@ export default function AdminDashboard() {
         try {
             const res = await fetch('/api/suvichar');
             let data; try { data = await res.json(); } catch(e) { console.error('Failed to parse JSON for', res.url); return; }
-            if (data && data.text) {
-                setSuvicharText(data.text);
+            // The API returns a list, newest first; show the one the e-paper uses now.
+            const latest = Array.isArray(data) ? data[0] : data;
+            if (latest && latest.text) {
+                setSuvicharText(latest.text);
             }
         } catch (error) {
             console.error('Error fetching suvichar:', error);
@@ -2297,17 +2299,9 @@ export default function AdminDashboard() {
                             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6 border-b pb-4">
                                 <div>
                                     <h2 className="text-xl sm:text-2xl font-bold text-gray-800">Update Suvichar</h2>
-                                    <p className="text-sm text-gray-500 mt-1">Generate or edit today's Thought of the Day.</p>
+                                    <p className="text-sm text-gray-500 mt-1">आज का सुविचार लिखें — सेव करते ही ई-पेपर पर दिखेगा।</p>
                                 </div>
                                 <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
-                                    <button
-                                        onClick={handleGenerateSuvichar}
-                                        disabled={isGeneratingSuvichar}
-                                        className="w-full sm:w-auto bg-purple-600 hover:bg-purple-700 text-white px-5 py-2.5 rounded-lg font-medium transition-colors shadow-md flex items-center justify-center gap-2 disabled:opacity-50"
-                                    >
-                                        <Sparkles size={18} />
-                                        {isGeneratingSuvichar ? "Generating..." : "✨ Auto-Generate AI"}
-                                    </button>
                                     <button onClick={handleSuvicharSave} className="w-full sm:w-auto bg-red-600 hover:bg-red-700 text-white px-6 py-2.5 rounded-lg font-medium transition-colors shadow-md flex items-center justify-center">
                                         Save Suvichar
                                     </button>
