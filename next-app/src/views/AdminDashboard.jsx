@@ -6,6 +6,7 @@ import JoditEditor from 'jodit-react';
 import ReactCrop from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css';
 import { cleanHtmlFormatting } from '@/utils/cleanHtmlFormatting';
+import EpaperLayoutPanel from '@/views/EpaperLayoutPanel';
 
 const ImageCropModal = ({ isOpen, onClose, imageSrc, onUpload, isUploading, aspectRatio = 16 / 9, title = "Crop Image" }) => {
     const [crop, setCrop] = useState({ unit: '%', x: 0, y: 0, width: 100, height: 100 / aspectRatio, aspect: aspectRatio });
@@ -1724,6 +1725,12 @@ export default function AdminDashboard() {
                         <FileText size={20} className={currentView === 'epaper' ? 'text-red-500' : ''} /> E-Paper News
                     </button>
                     <button
+                        onClick={() => setCurrentView('epaper_layout')}
+                        className={`px-6 py-3 border-l-4 flex items-center gap-3 font-medium transition-colors text-left ${currentView === 'epaper_layout' ? 'bg-red-600/10 border-red-500 text-white' : 'border-transparent text-gray-400 hover:text-white hover:bg-gray-800'}`}
+                    >
+                        <Settings size={20} className={currentView === 'epaper_layout' ? 'text-red-500' : ''} /> E-Paper Layout
+                    </button>
+                    <button
                         onClick={() => { setCurrentView('rashifal'); fetchRashifal(); }}
                         className={`px-6 py-3 border-l-4 flex items-center gap-3 font-medium transition-colors text-left ${currentView === 'rashifal' ? 'bg-red-600/10 border-red-500 text-white' : 'border-transparent text-gray-400 hover:text-white hover:bg-gray-800'}`}
                     >
@@ -1802,10 +1809,10 @@ export default function AdminDashboard() {
                         </button>
                         <div>
                             <h1 className="text-xl sm:text-2xl font-bold text-gray-800">
-                                {currentView === 'epaper' ? 'E-Paper Management' : currentView === 'rashifal' ? 'Rashifal Management' : currentView === 'suvichar' ? 'Suvichar Management' : currentView === 'seo' ? 'Global SEO Manager' : currentView === 'users' ? 'User Management' : currentView === 'profile' ? 'My Profile' : currentView === 'logs' ? 'Activity Logs' : currentView === 'breaking_news' ? 'Breaking News' : 'News Management'}
+                                {currentView === 'epaper_layout' ? 'E-Paper Layout' : currentView === 'epaper' ? 'E-Paper Management' : currentView === 'rashifal' ? 'Rashifal Management' : currentView === 'suvichar' ? 'Suvichar Management' : currentView === 'seo' ? 'Global SEO Manager' : currentView === 'users' ? 'User Management' : currentView === 'profile' ? 'My Profile' : currentView === 'logs' ? 'Activity Logs' : currentView === 'breaking_news' ? 'Breaking News' : 'News Management'}
                             </h1>
                             <p className="text-xs sm:text-sm text-gray-500 mt-0.5 hidden sm:block">
-                                {currentView === 'epaper' ? 'Manage articles active on the E-Paper page' : currentView === 'rashifal' ? 'Manage daily horoscope for all 12 signs' : currentView === 'suvichar' ? 'Manage daily thought of the day' : currentView === 'seo' ? 'Manage global website SEO settings' : currentView === 'profile' ? 'Edit your profile details' : currentView === 'logs' ? 'View user activity logs' : currentView === 'breaking_news' ? 'Manage scrolling breaking news headlines' : 'Manage and publish news articles'}
+                                {currentView === 'epaper_layout' ? 'ई-पेपर का साइज़, स्पेसिंग और लेआउट — लाइव प्रीव्यू के साथ' : currentView === 'epaper' ? 'Manage articles active on the E-Paper page' : currentView === 'rashifal' ? 'Manage daily horoscope for all 12 signs' : currentView === 'suvichar' ? 'Manage daily thought of the day' : currentView === 'seo' ? 'Manage global website SEO settings' : currentView === 'profile' ? 'Edit your profile details' : currentView === 'logs' ? 'View user activity logs' : currentView === 'breaking_news' ? 'Manage scrolling breaking news headlines' : 'Manage and publish news articles'}
                             </p>
                         </div>
                     </div>
@@ -1836,7 +1843,9 @@ export default function AdminDashboard() {
                 </header>
 
                 <main className="flex-1 overflow-x-hidden overflow-y-auto bg-gray-50 p-4 sm:p-8">
-                    {currentView === 'poll' ? (
+                    {currentView === 'epaper_layout' ? (
+                        <EpaperLayoutPanel />
+                    ) : currentView === 'poll' ? (
                         <div className="flex flex-col gap-8 w-full max-w-4xl">
                             <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 sm:p-8">
                                 <h3 className="text-xl font-bold text-gray-800 mb-6 flex items-center gap-2">
