@@ -20,9 +20,10 @@ export async function generateMetadata() {
           title: seo.metaTitle,
           description: seo.metaDescription || '',
           url: siteUrl,
-          siteName: 'HBN24 News',
+          siteName: 'HBN News 24',
           locale: 'hi_IN',
           type: 'website',
+          images: [`${siteUrl}/logo.webp`],
         },
       };
     }
@@ -30,20 +31,21 @@ export async function generateMetadata() {
   
   // Default fallback if DB is empty for home page
   return {
-    title: 'HBN News24: Latest News, Breaking News & Daily Headlines',
-    description: 'Get latest Hindi news, breaking news, politics, sports, entertainment, business, and daily news updates from India and around the world on HBN News24.',
+    title: 'HBN News 24: Latest News, Breaking News & Daily Headlines',
+    description: 'Get latest Hindi news, breaking news, politics, sports, entertainment, business, and daily news updates from India and around the world on HBN News 24.',
     keywords: 'हिंदी समाचार, ताज़ा ख़बरें, भारत, राजनीति, खेल, मनोरंजन, व्यापार, HBN24',
     robots: 'index, follow',
     alternates: {
       canonical: '/',
     },
     openGraph: {
-      title: 'HBN News24: Latest News, Breaking News & Daily Headlines',
-      description: 'Get latest Hindi news, breaking news, politics, sports, entertainment, business, and daily news updates from India and around the world on HBN News24.',
+      title: 'HBN News 24: Latest News, Breaking News & Daily Headlines',
+      description: 'Get latest Hindi news, breaking news, politics, sports, entertainment, business, and daily news updates from India and around the world on HBN News 24.',
       url: siteUrl,
-      siteName: 'HBN24 News',
+      siteName: 'HBN News 24',
       locale: 'hi_IN',
       type: 'website',
+      images: [`${siteUrl}/logo.webp`],
     },
   };
 }

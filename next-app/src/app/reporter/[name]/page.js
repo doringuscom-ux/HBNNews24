@@ -17,14 +17,14 @@ export async function generateMetadata({ params }) {
   }
 
   return {
-    title: `${displayName} - Chief Editor & Articles | HBN News 24`,
+    title: `${displayName} - रिपोर्टर प्रोफाइल और खबरें`,
     description: `Read exclusive news reports, ground coverage, and latest articles written by ${displayName} on HBN News 24.`,
     robots: 'index, follow',
     alternates: {
       canonical: `/reporter/${rawName}`,
     },
     openGraph: {
-      title: `${displayName} - Reporter Profile | HBN News 24`,
+      title: `${displayName} - रिपोर्टर प्रोफाइल, HBN News 24`,
       description: `Articles and news reports by ${displayName} on HBN News 24.`,
       type: 'profile',
     },
@@ -84,6 +84,7 @@ export default async function Page({ params }) {
         profileImage: authorDoc.profileImage || '',
         email: authorDoc.email || '',
         phone: authorDoc.phone || '',
+        designation: authorDoc.designation || '',
       };
     } else if (isAdminAlias) {
       initialProfile = {
@@ -100,12 +101,33 @@ export default async function Page({ params }) {
     console.error('SSR prefetch error for reporter:', err);
   }
 
+  // ProfilePage + Person schema: lets Google tie each byline to a real reporter page
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://hbnnews24.com';
+  const personName = initialProfile?.username || rawName.replace(/[-_]+/g, ' ');
+  const profileJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'ProfilePage',
+    url: `${siteUrl}/reporter/${encodeURIComponent(rawName)}`,
+    mainEntity: {
+      '@type': 'Person',
+      name: personName,
+      jobTitle: initialProfile?.designation || 'Reporter',
+      ...(initialProfile?.profileImage ? { image: initialProfile.profileImage } : {}),
+      url: `${siteUrl}/reporter/${encodeURIComponent(rawName)}`,
+      worksFor: { '@type': 'NewsMediaOrganization', name: 'HBN News 24', url: siteUrl },
+    },
+    ...(initialNews.length ? { dateModified: new Date(initialNews[0].createdAt).toISOString() } : {}),
+  };
+
   return (
+    <>
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(profileJsonLd) }} />
     <ReporterProfile 
       name={rawName.toLowerCase() === 'admin' || rawName.toLowerCase() === 'एडमिन' ? 'shiv-kumar' : rawName}
       initialProfile={initialProfile}
       initialNews={initialNews}
       initialLatestNews={initialLatestNews}
     />
+    </>
   );
 }

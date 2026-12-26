@@ -51,7 +51,9 @@ export default async function sitemap() {
       '/corrections-policy'
     ].map((route) => ({
       url: `${baseUrl}${route}`,
-      lastModified: new Date(),
+      // Use the newest article date, not "now": a lastmod that changes on every
+      // request teaches Google to ignore lastmod for the whole sitemap.
+      lastModified: newsList[0]?.updatedAt || newsList[0]?.createdAt || new Date(),
       changeFrequency: 'daily',
       priority: route === '' ? 1.0 : (['/punjab', '/haryana', '/delhi', '/breaking-news', '/epaper'].includes(route) ? 0.9 : 0.7),
     }));

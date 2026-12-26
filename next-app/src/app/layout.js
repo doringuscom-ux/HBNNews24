@@ -18,6 +18,19 @@ const yatraOne = Yatra_One({
   display: 'swap',
 });
 
+// Search Console / Bing / Yandex verification meta tags. The built-in codes always stay (removing one
+// would unverify that owner); codes saved in Admin > Global SEO are added next to them.
+const DEFAULT_GOOGLE_VERIFICATION = 'yPrFjY4E7_hvgLsvm4yCdBs1-1DoA_NSd853YW-f4ig';
+const DEFAULT_YANDEX_VERIFICATION = '0eb83d10134bd980';
+function siteVerification(seo) {
+  const uniq = (list) => [...new Set(list.filter(Boolean))];
+  return {
+    google: uniq([DEFAULT_GOOGLE_VERIFICATION, seo?.googleVerification]),
+    yandex: uniq([DEFAULT_YANDEX_VERIFICATION, seo?.yandexVerification]),
+    ...(seo?.bingVerification ? { other: { 'msvalidate.01': seo.bingVerification } } : {}),
+  };
+}
+
 export async function generateMetadata() {
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://hbnnews24.com';
   try {
@@ -26,8 +39,8 @@ export async function generateMetadata() {
       return {
         metadataBase: new URL(siteUrl),
         title: {
-          template: `%s | ${seo.siteTitle || 'HBN24 News'}`,
-          default: seo.siteTitle || 'HBN24 News',
+          template: `%s | ${seo.siteTitle || 'HBN News 24'}`,
+          default: seo.siteTitle || 'HBN News 24',
         },
         description: seo.metaDescription || '',
         keywords: seo.metaKeywords || '',
@@ -45,22 +58,20 @@ export async function generateMetadata() {
             'max-video-preview': -1,
           },
         },
-        verification: {
-          yandex: '0eb83d10134bd980',
-        },
+        verification: siteVerification(seo),
 
         openGraph: {
-          title: seo.siteTitle || 'HBN24 News',
+          title: seo.siteTitle || 'HBN News 24',
           description: seo.metaDescription || '',
           url: siteUrl,
-          siteName: seo.siteTitle || 'HBN24 News',
+          siteName: seo.siteTitle || 'HBN News 24',
           locale: 'hi_IN',
           type: 'website',
           images: [`${siteUrl}/logo.webp`],
         },
         twitter: {
           card: 'summary_large_image',
-          title: seo.siteTitle || 'HBN24 News',
+          title: seo.siteTitle || 'HBN News 24',
           description: seo.metaDescription || '',
           images: [`${siteUrl}/logo.webp`],
         },
@@ -73,8 +84,8 @@ export async function generateMetadata() {
   return {
     metadataBase: new URL(siteUrl),
     title: {
-      template: `%s | HBN24 News`,
-      default: 'HBN24 News',
+      template: `%s | HBN News 24`,
+      default: 'HBN News 24',
     },
     robots: {
       index: true,
@@ -90,20 +101,18 @@ export async function generateMetadata() {
         'max-video-preview': -1,
       },
     },
-    verification: {
-      yandex: '0eb83d10134bd980',
-    },
+    verification: siteVerification(null),
     openGraph: {
-      title: 'HBN24 News',
+      title: 'HBN News 24',
       url: siteUrl,
-      siteName: 'HBN24 News',
+      siteName: 'HBN News 24',
       locale: 'hi_IN',
       type: 'website',
       images: [`${siteUrl}/logo.webp`],
     },
     twitter: {
       card: 'summary_large_image',
-      title: 'HBN24 News',
+      title: 'HBN News 24',
       images: [`${siteUrl}/logo.webp`],
     },
   };
@@ -132,9 +141,9 @@ export default async function RootLayout({ children }) {
     url: siteUrl,
     logo: {
       '@type': 'ImageObject',
-      url: `${siteUrl}/favicon.png`,
-      width: 512,
-      height: 512
+      url: `${siteUrl}/icon.png`,
+      width: 300,
+      height: 300
     },
     sameAs: [
       'https://x.com/HbnNews24',
@@ -154,7 +163,7 @@ export default async function RootLayout({ children }) {
       url: siteUrl,
       logo: {
         '@type': 'ImageObject',
-        url: `${siteUrl}/favicon.png`
+        url: `${siteUrl}/icon.png`
       }
     },
     potentialAction: {

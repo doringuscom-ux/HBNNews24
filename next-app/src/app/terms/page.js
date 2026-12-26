@@ -17,7 +17,7 @@ export async function generateMetadata() {
     }
   } catch (e) {}
   return {
-    title: 'Terms & Conditions - HBN24 News',
+    title: 'Terms & Conditions',
     alternates: { canonical: '/terms' },
   };
 }

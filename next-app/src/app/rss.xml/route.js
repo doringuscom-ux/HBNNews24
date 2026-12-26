@@ -38,7 +38,7 @@ export async function GET() {
 
       return `
     <item>
-      <title><![CDATA[${news.title || 'HBN24 News'}]]></title>
+      <title><![CDATA[${news.title || 'HBN News 24'}]]></title>
       <link>${articleUrl}</link>
       <guid isPermaLink="true">${articleUrl}</guid>
       <pubDate>${pubDate}</pubDate>

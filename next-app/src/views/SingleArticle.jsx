@@ -316,7 +316,7 @@ export default function SingleArticle({ initialArticle, initialLatestNews = [], 
 
     const handleShare = async () => {
         const shareData = {
-            title: article?.title || 'HBN24 News',
+            title: article?.title || 'HBN News 24',
             text: article?.metaDescription || 'Read this news on HBN24',
             url: (typeof window !== 'undefined' ? window.location : { hostname: '' }).href,
         };

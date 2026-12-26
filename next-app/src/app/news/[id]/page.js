@@ -25,12 +25,16 @@ export async function generateMetadata({ params }) {
     if (!data) {
         data = await News.findOne({ slug: id }).lean();
     }
+    if (!data) {
+        // Articles saved as "url-slug-<slug>" (see next.config.mjs redirect)
+        data = await News.findOne({ slug: `url-slug-${id}` }).lean();
+    }
     
     if (data && data._id) {
       const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://hbnnews24.com';
       const articleUrl = `${siteUrl}/news/${data.slug || data._id || id}`;
       return {
-        title: data.metaTitle || data.title || 'HBN24 News',
+        title: data.metaTitle || data.title || 'HBN News 24',
         description: data.metaDescription || (data.description ? data.description.substring(0, 160) : ''),
         robots: {
           index: true,
@@ -70,7 +74,7 @@ export async function generateMetadata({ params }) {
     console.error('Error fetching metadata for article:', error);
   }
   return {
-    title: 'HBN24 News',
+    title: 'HBN News 24',
   };
 }
 
@@ -90,7 +94,11 @@ export default async function Page({ params }) {
           const found = await News.findById(id).lean();
           if (found) return found;
         }
-        return await News.findOne({ slug: id }).lean();
+        return (
+          (await News.findOne({ slug: id }).lean()) ||
+          // Articles saved as "url-slug-<slug>" (see next.config.mjs redirect)
+          (await News.findOne({ slug: `url-slug-${id}` }).lean())
+        );
       })(),
       News.find(
         { 
@@ -181,9 +189,21 @@ export default async function Page({ params }) {
 
   if (initialArticle) {
     const articleUrl = `${siteUrl}/news/${initialArticle.slug || initialArticle._id || id}`;
-    const categoryName = Array.isArray(initialArticle.category) 
-      ? (initialArticle.category[0] || 'News') 
-      : (initialArticle.category || 'News');
+    const catList = (Array.isArray(initialArticle.category) ? initialArticle.category : [initialArticle.category])
+      .filter(Boolean)
+      .map(c => String(c).toLowerCase().trim());
+    // Prefer a real section over generic tags like 'breaking' / 'superfast'
+    const primaryCat = catList.find(c => !['breaking', 'superfast'].includes(c)) || catList[0] || '';
+    const categoryName = primaryCat || 'News';
+    // Only link breadcrumb to section pages that actually exist (a 404 URL in schema hurts)
+    const CATEGORY_ROUTES = {
+      breaking: '/breaking-news', superfast: '/breaking-news',
+      punjab: '/punjab', haryana: '/haryana', delhi: '/delhi', national: '/national',
+      international: '/international', sports: '/sports', entertainment: '/entertainment',
+      technology: '/technology', business: '/business', lifestyle: '/lifestyle',
+      religion: '/religion', education: '/education', jobs: '/jobs',
+    };
+    const categoryPath = CATEGORY_ROUTES[primaryCat];
 
     newsArticleSchema = {
       '@context': 'https://schema.org',
@@ -194,13 +214,15 @@ export default async function Page({ params }) {
       },
       headline: initialArticle.title,
       description: initialArticle.metaDescription || initialArticle.description || (initialArticle.content ? initialArticle.content.replace(/<[^>]*>/g, '').substring(0, 160) : ''),
-      image: initialArticle.image ? [initialArticle.image.startsWith('http') ? initialArticle.image : `${siteUrl}${initialArticle.image.startsWith('/') ? '' : '/'}${initialArticle.image}`] : [`${siteUrl}/favicon.png`],
+      image: initialArticle.image ? [initialArticle.image.startsWith('http') ? initialArticle.image : `${siteUrl}${initialArticle.image.startsWith('/') ? '' : '/'}${initialArticle.image}`] : [`${siteUrl}/icon.png`],
       datePublished: initialArticle.createdAt ? new Date(initialArticle.createdAt).toISOString() : new Date().toISOString(),
       dateModified: initialArticle.updatedAt ? new Date(initialArticle.updatedAt).toISOString() : (initialArticle.createdAt ? new Date(initialArticle.createdAt).toISOString() : new Date().toISOString()),
       author: {
         '@type': 'Person',
         name: initialArticle.author || 'HBN News 24 Team',
-        url: `${siteUrl}/authors`
+        // Point to the reporter's own profile (same link the byline uses) so Google
+        // can connect each article to a real person page.
+        url: `${siteUrl}/reporter/${encodeURIComponent((initialArticle.author || 'Admin').toLowerCase().replace(/\s+/g, '-'))}`
       },
       publisher: {
         '@type': 'NewsMediaOrganization',
@@ -208,9 +230,9 @@ export default async function Page({ params }) {
         url: siteUrl,
         logo: {
           '@type': 'ImageObject',
-          url: `${siteUrl}/favicon.png`,
-          width: 512,
-          height: 512
+          url: `${siteUrl}/icon.png`,
+          width: 300,
+          height: 300
         }
       },
       articleSection: categoryName,
@@ -227,15 +249,15 @@ export default async function Page({ params }) {
           name: 'Home',
           item: siteUrl
         },
-        {
+        ...(categoryPath ? [{
           '@type': 'ListItem',
           position: 2,
-          name: categoryName,
-          item: `${siteUrl}/${categoryName.toLowerCase()}`
-        },
+          name: categoryName.charAt(0).toUpperCase() + categoryName.slice(1),
+          item: `${siteUrl}${categoryPath}`
+        }] : []),
         {
           '@type': 'ListItem',
-          position: 3,
+          position: categoryPath ? 3 : 2,
           name: initialArticle.title,
           item: articleUrl
         }

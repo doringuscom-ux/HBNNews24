@@ -40,7 +40,7 @@ export async function GET() {
     <loc>${url}</loc>
     <news:news>
       <news:publication>
-        <news:name>HBN24 News</news:name>
+        <news:name>HBN News 24</news:name>
         <news:language>hi</news:language>
       </news:publication>
       <news:publication_date>${pubDate}</news:publication_date>

@@ -33,7 +33,7 @@ export async function generateMetadata() {
       title,
       description,
       url: `${siteUrl}/breaking-news`,
-      siteName: 'HBN24 News',
+      siteName: 'HBN News 24',
       images: [
         {
           url: defaultImage,
