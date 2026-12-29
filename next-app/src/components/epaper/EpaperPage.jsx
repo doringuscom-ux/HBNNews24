@@ -1,6 +1,6 @@
 'use client';
 import { optimizeImage } from '@/utils/imageOptimizer';
-import { PAGE_W, PAGE_H, PAPER, BRAND, sectionLabel, briefText } from './edition';
+import { PAGE_W, PAGE_H, PAPER, BRAND, sectionLabel, briefText, briefLong } from './edition';
 import { normalizeSettings, paperColor } from './settings';
 import NewspaperGame from './NewspaperGame';
 
@@ -8,7 +8,7 @@ const INK = '#111111';
 const RED = '#b0151b';
 const RULE = '#9e978a';
 const HEAD = 'var(--font-noto-devanagari), "Noto Sans Devanagari", sans-serif';
-const BODY = 'var(--font-epaper-serif), "Noto Serif Devanagari", var(--font-noto-devanagari), serif';
+const BODY = 'var(--font-epaper-body), "Mukta", var(--font-noto-devanagari), sans-serif';
 const DISPLAY = 'var(--font-yatra-one), "Yatra One", cursive';
 // Condensed headline face (Khand), falling back to the regular sans.
 const TITLE = 'var(--font-epaper-head), var(--font-noto-devanagari), "Noto Sans Devanagari", sans-serif';
@@ -129,7 +129,9 @@ function StoryBody({ item, columns, cut, measure, natural, feather = 0 }) {
                     </p>
                 ))}
             </div>
-            {((measure && !natural) || cut?.jump) && <div style={JUMP_NOTE}>▸ शेष पेज {cut?.jump || '00'} पर</div>}
+            {cut?.jump ? <div style={JUMP_NOTE}>▸ शेष पेज {cut.jump} पर</div>
+                : cut?.trimmed ? <div style={JUMP_NOTE}>▸ पूरी खबर पढ़ें: hbnnews24.com</div>
+                    : measure && !natural ? <div style={JUMP_NOTE}>▸ पूरी खबर पढ़ें: hbnnews24.com</div> : null}
         </div>
     );
 }
@@ -185,19 +187,19 @@ function Story({ slot, item, onOpen, measure }) {
     const headline = (
         <h2
             ref={banner ? (el) => fitBannerHeadline(el) : undefined}
-            style={{ fontFamily: TITLE, fontSize: `calc(${headlineSize(slot, item.title)}px * var(--ep-head, 1) * var(--ep-fit, 1))`, lineHeight: 1.16, fontWeight: slot.lead ? 700 : 600, margin: slot.lead ? '0 0 6px' : '0 0 5px', paddingTop: 2, color: INK, flexShrink: 0, textAlign: banner ? 'center' : 'left', textWrap: banner ? 'balance' : 'wrap', ...(banner ? {} : { '--ep-fit': 1 }) }}
+            style={{ fontFamily: TITLE, fontSize: `calc(${headlineSize(slot, item.title)}px * var(--ep-head, 1) * var(--ep-fit, 1))`, lineHeight: 1.16, fontWeight: 600, margin: slot.lead ? '0 0 6px' : '0 0 5px', paddingTop: 2, color: INK, flexShrink: 0, textAlign: banner ? 'center' : 'left', textWrap: banner ? 'balance' : 'wrap', ...(banner ? {} : { '--ep-fit': 1 }) }}
         >
             <a href={href} onClick={onHeadlineClick} style={{ color: 'inherit', textDecoration: 'none' }}>{item.title}</a>
         </h2>
     );
     const summary = (item.summary || '').trim();
     const deck = slot.lead && summary && summary.length <= 170 && isMostlyHindi(summary) ? (
-        <p style={{ fontFamily: TITLE, fontSize: 21, fontWeight: 500, color: RED, margin: '0 0 8px', lineHeight: 1.25, flexShrink: 0, textAlign: slot.w >= 6 ? 'center' : 'left' }}>{summary}</p>
+        <p style={{ fontFamily: TITLE, fontSize: 22, fontWeight: 400, color: '#3a3a3a', margin: '0 0 8px', lineHeight: 1.25, flexShrink: 0, textAlign: slot.w >= 6 ? 'center' : 'left' }}>{summary}</p>
     ) : null;
     const author = authorName(item.author);
     // Printed-paper byline: Hindi name if there is one, otherwise the desk.
     const byline = (
-        <div style={{ fontFamily: HEAD, fontSize: 11.5, fontWeight: 700, color: '#444', margin: '0 0 4px', flexShrink: 0, borderTop: slot.lead ? `1px solid ${RULE}` : 'none', paddingTop: slot.lead ? 3 : 0 }}>
+        <div style={{ fontFamily: TITLE, fontSize: 13.5, fontWeight: 500, color: '#444', margin: '0 0 4px', flexShrink: 0, borderTop: slot.lead ? `1px solid ${RULE}` : 'none', paddingTop: slot.lead ? 3 : 0 }}>
             {isMostlyHindi(author) ? author : `${BRAND} ब्यूरो`}
             {dateline(item) && <> <span style={{ color: '#999' }}>|</span> {dateline(item)}</>}
         </div>
@@ -263,52 +265,49 @@ function BoxTitle({ children }) {
 
 // Small flexible box that takes whatever height is left at the bottom of a column.
 // A container query hides its content when the leftover space is too small for it.
-const FILLER_CSS = '.ep-filler{container-type:size}@container (max-height:34px){.ep-filler-in{display:none!important}}@container (max-height:60px){.ep-filler-sub{display:none!important}}@container (max-height:120px){.ep-filler-big{display:none!important}}';
+const FILLER_CSS = '.ep-filler{container-type:size}@container (max-height:34px){.ep-filler-in{display:none!important}}@container (max-height:60px){.ep-filler-sub{display:none!important}}@container (max-height:120px){.ep-filler-big{display:none!important}}@container (max-height:110px){.ep-more-list,.ep-more-label{display:none!important}.ep-more-orn{display:flex!important}}';
 
-function ColumnFiller({ variant, meta }) {
-    if (meta?.settings && !meta.settings.showFillers) return null;
-    const box = { flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex' };
-    const inner = { flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: '6px 10px', fontFamily: HEAD };
-    if (variant === 0 && meta?.suvichar) {
-        return (
-            <div className="ep-filler" style={box}>
-                <div className="ep-filler-in" style={{ ...inner, borderTop: `2px solid ${RED}`, borderBottom: `1px solid ${RED}` }}>
-                    <div style={{ fontSize: 12, fontWeight: 900, color: RED }}>आज का विचार</div>
-                    <div className="ep-filler-big" style={{ fontFamily: BODY, fontSize: 14, fontWeight: 700, lineHeight: 1.45, color: '#333', marginTop: 3 }}>{meta.suvichar}</div>
-                </div>
-            </div>
-        );
-    }
-    if (variant === 1) {
-        return (
-            <div className="ep-filler" style={box}>
-                <div className="ep-filler-in" style={{ ...inner, borderTop: `3px double ${INK}`, borderBottom: `3px double ${INK}` }}>
-                    <div style={{ fontFamily: TITLE, fontSize: 20, fontWeight: 600, color: INK }}>हर खबर, सबसे पहले</div>
-                    <div className="ep-filler-sub" style={{ fontSize: 12.5, fontWeight: 700, color: RED }}>www.hbnnews24.com</div>
-                </div>
-            </div>
-        );
-    }
-    if (!meta?.settings?.showAds) {
-        return (
-            <div className="ep-filler" style={box}>
-                <div className="ep-filler-in" style={{ ...inner, borderTop: `2px solid ${INK}`, borderBottom: `2px solid ${INK}` }}>
-                    <div className="ep-filler-sub" style={{ fontSize: 11, fontWeight: 800, color: RED, letterSpacing: 1 }}>ई-पेपर</div>
-                    <div style={{ fontFamily: TITLE, fontSize: 18, fontWeight: 600, color: INK }}>रोज़ सुबह पढ़ें, PDF भी पाएं</div>
-                    <div className="ep-filler-sub" style={{ fontSize: 12, fontWeight: 700, color: '#444' }}>hbnnews24.com/epaper</div>
-                </div>
-            </div>
-        );
-    }
+// Leftover space shows more news: short items (headline + one sentence). The list wraps into
+// hidden extra columns, so only items that fit completely are visible — nothing is cut.
+function MoreNews({ meta, seed = 0, label = 'और खबरें', style }) {
+    const pool = meta?.moreNews || [];
+    if (!pool.length) return null;
+    const start = (seed * 13) % pool.length;
+    const items = [...pool.slice(start), ...pool.slice(0, start)].slice(0, 14);
     return (
-        <div className="ep-filler" style={box}>
-            <div className="ep-filler-in" style={{ ...inner, border: `1px solid ${RED}`, background: '#fff7e6' }}>
-                <div className="ep-filler-sub" style={{ fontSize: 10.5, letterSpacing: 2, color: '#777' }}>विज्ञापन</div>
-                <div style={{ fontSize: 15, fontWeight: 900, color: RED }}>{meta?.settings?.adTitle || 'अपना विज्ञापन यहाँ दें'}</div>
-                <div className="ep-filler-sub" style={{ fontSize: 12, fontWeight: 700 }}>{meta?.settings?.adContact || 'hbnnews24.com/contact'}</div>
+        <div className="ep-filler" style={{ flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', ...style }}>
+            <div className="ep-filler-in" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', borderTop: `2px solid ${INK}`, paddingTop: 5 }}>
+                <div className="ep-more-label" style={{ fontFamily: HEAD, fontSize: 11.5, fontWeight: 800, color: RED, marginBottom: 4, flexShrink: 0 }}>■ {label}</div>
+                <div className="ep-more-orn" style={{ display: 'none', flex: 1, alignItems: 'center', justifyContent: 'center', color: '#8a8378', fontSize: 11, letterSpacing: '0.3em' }}>✦ ✦ ✦</div>
+                <div className="ep-more-list" style={{ flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', flexWrap: 'wrap', alignContent: 'flex-start', columnGap: 40 }}>
+                    {/* An empty first item lets even the first story wrap away (hidden) when it is too tall. */}
+                    <div style={{ width: '100%', height: 0 }} />
+                    {items.map((item) => (
+                        <div key={item._id} style={{ width: '100%', flexShrink: 0, paddingBottom: 6, marginBottom: 6, borderBottom: `1px solid ${RULE}` }}>
+                            <div style={{ fontFamily: TITLE, fontSize: 16.5, fontWeight: 600, lineHeight: 1.18, color: INK }}>{item.title}</div>
+                            {briefText(item, 150) && <div style={{ ...BODY_TEXT, fontSize: SMALL_BODY, marginTop: 2 }}>{briefText(item, 150)}</div>}
+                        </div>
+                    ))}
+                </div>
             </div>
         </div>
     );
+}
+
+function ColumnFiller({ variant, meta, seed = 0 }) {
+    if (meta?.settings && !meta.settings.showFillers) return null;
+    if (meta?.settings?.showAds && variant === 2) {
+        return (
+            <div className="ep-filler" style={{ flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex' }}>
+                <div className="ep-filler-in" style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: '6px 10px', fontFamily: HEAD, border: `1px solid ${RED}`, background: '#fff7e6' }}>
+                    <div className="ep-filler-sub" style={{ fontSize: 10.5, letterSpacing: 2, color: '#777' }}>विज्ञापन</div>
+                    <div style={{ fontSize: 15, fontWeight: 900, color: RED }}>{meta?.settings?.adTitle || 'अपना विज्ञापन यहाँ दें'}</div>
+                    <div className="ep-filler-sub" style={{ fontSize: 12, fontWeight: 700 }}>{meta?.settings?.adContact || 'hbnnews24.com/contact'}</div>
+                </div>
+            </div>
+        );
+    }
+    return <MoreNews meta={meta} seed={seed * 3 + variant} />;
 }
 
 // Wide boxes use 2-3 broad columns (one per two grid columns) so items stack and fill the height.
@@ -326,8 +325,8 @@ function BriefsBox({ slot, slotKey, onOpen, measure, meta, seed = 0 }) {
         >
             <div style={{ fontFamily: TITLE, fontWeight: 600, fontSize: 19, lineHeight: 1.15, marginBottom: 3, color: INK }}>{item.title}</div>
             {briefText(item) && (
-                <div style={{ ...BODY_TEXT, fontSize: SMALL_BODY }}>
-                    {dateline(item) && <b style={{ fontFamily: HEAD }}>{dateline(item)}। </b>}{briefText(item)}
+                <div data-brief-text="" style={{ ...BODY_TEXT, fontSize: SMALL_BODY }}>
+                    {dateline(item) && <b style={{ fontFamily: HEAD }}>{dateline(item)}। </b>}{briefLong(item, item.briefLen)}
                 </div>
             )}
         </div>
@@ -344,21 +343,25 @@ function BriefsBox({ slot, slotKey, onOpen, measure, meta, seed = 0 }) {
             <BoxTitle>संक्षेप में</BoxTitle>
             <div
                 data-briefs={measure && !slot.fitted ? slotKey : undefined}
+                data-briefs-fit={measure && slot.fitted ? slotKey : undefined}
                 style={{ flex: 1, minHeight: 0, paddingTop: 6, overflow: slot.fitted ? 'hidden' : 'visible', display: 'grid', gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, columnGap: 14, alignItems: slot.fitted ? 'stretch' : 'start' }}
             >
-                {groups.map((group, g) => (
-                    <div key={g} style={{ position: 'relative', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-                        {g > 0 && <span style={{ position: 'absolute', left: -7.5, top: 0, bottom: 0, width: 1, background: RULE }} />}
-                        {group.map(renderItem)}
-                        {slot.fitted && <ColumnFiller variant={(seed + g) % 3} meta={meta} />}
-                    </div>
-                ))}
+                {groups.map((group, g) => {
+                    const spread = slot.fitted && group.length > 1 && group.some((item) => item.briefSpread);
+                    return (
+                        <div key={g} data-brief-col={g} style={{ position: 'relative', minHeight: 0, display: 'flex', flexDirection: 'column', justifyContent: spread ? 'space-between' : 'flex-start' }}>
+                            {g > 0 && <span style={{ position: 'absolute', left: -7.5, top: 0, bottom: 0, width: 1, background: RULE }} />}
+                            {group.map(renderItem)}
+                            {slot.fitted && !spread && <ColumnFiller variant={(seed + g) % 3} seed={seed + g} meta={meta} />}
+                        </div>
+                    );
+                })}
             </div>
         </div>
     );
 }
 
-function IndexBox({ pages, onJump }) {
+function IndexBox({ pages, onJump, meta }) {
     return (
         <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
             <BoxTitle>आज के अंक में</BoxTitle>
@@ -373,23 +376,15 @@ function IndexBox({ pages, onJump }) {
                     </div>
                 ))}
             </div>
-            <div style={{ marginTop: 8, borderTop: `3px double ${INK}`, borderBottom: `3px double ${INK}`, textAlign: 'center', padding: '8px 10px', flex: '1 0 auto', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-                <div style={{ fontFamily: TITLE, fontSize: 22, fontWeight: 600, color: INK }}>रोज़ पढ़ें ई-पेपर</div>
-                <div style={{ fontSize: 12, fontWeight: 700, color: RED }}>hbnnews24.com/epaper • PDF डाउनलोड करें</div>
-            </div>
+            <MoreNews meta={meta} seed={1} style={{ marginTop: 8 }} />
         </div>
     );
 }
 
-function HouseAd({ settings }) {
+function HouseAd({ settings, meta, seed }) {
     if (!settings?.showAds) {
-        // Rare fallback (nothing left to place): a promo for the site, not an ad.
-        return (
-            <div style={{ height: '100%', borderTop: `3px double ${INK}`, borderBottom: `3px double ${INK}`, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 12, boxSizing: 'border-box', fontFamily: HEAD }}>
-                <div style={{ fontFamily: TITLE, fontSize: 28, fontWeight: 600, color: INK, lineHeight: 1.15 }}>हर खबर, सबसे पहले</div>
-                <div style={{ fontSize: 14, fontWeight: 700, color: RED, marginTop: 6 }}>www.hbnnews24.com</div>
-            </div>
-        );
+        // Rare fallback (nothing left to place): more news, not a promo.
+        return <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}><MoreNews meta={meta} seed={seed} label="संक्षेप में" /></div>;
     }
     return (
         <div style={{ height: '100%', border: `3px double ${RED}`, background: '#fff5df', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 12, boxSizing: 'border-box', fontFamily: HEAD }}>
@@ -423,7 +418,7 @@ function TailFiller({ height, variant, meta, breakBefore }) {
         // Too small for a box: a thin ornamental line, like the rules printers use to close a column.
         return (
             <div style={{ height, display: 'flex', alignItems: 'center', justifyContent: 'center', breakInside: 'avoid', breakBefore: breakBefore ? 'column' : 'auto', overflow: 'hidden', fontFamily: HEAD, fontSize: 11, fontWeight: 700, color: '#8a8378', letterSpacing: '0.08em' }}>
-                ✦ hbnnews24.com ✦
+                ✦ ✦ ✦
             </div>
         );
     }
@@ -551,10 +546,10 @@ export default function EpaperPage({ page, pages, meta, onOpen, onJump, interact
         switch (slot.kind) {
             case 'story': return <Story slot={slot} item={slot.story} onOpen={onOpen} measure={measure} />;
             case 'briefs': return <BriefsBox slot={slot} slotKey={`${page.number}:${i}`} onOpen={onOpen} measure={measure} meta={meta} seed={page.number + i} />;
-            case 'index': return <IndexBox pages={pages} onJump={onJump} />;
+            case 'index': return <IndexBox pages={pages} onJump={onJump} meta={meta} />;
             case 'sudoku': return <NewspaperGame seed={meta.puzzleSeed} interactive={interactive} />;
             case 'rashifal': return <RashifalBox signs={meta.rashifal} />;
-            default: return <HouseAd settings={settings} />;
+            default: return <HouseAd settings={settings} meta={meta} seed={page.number + i} />;
         }
     };
 

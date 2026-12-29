@@ -3,9 +3,11 @@ import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import EpaperPage, { briefColumns } from './EpaperPage';
-import { briefText, quoteText } from './edition';
+import { briefText, briefOptions, quoteText } from './edition';
 
-const MAX_SHESH_PAGES = 8; // every story that does not fit continues on a "शेष" page — no text is dropped
+// The paper has its 7 section pages plus one "शेष" (continuation) page. Stories whose rest does not
+// fit there are reported as `overflow`, so the viewer can swap them for other news and lay out again.
+const MAX_SHESH_PAGES = 1;
 
 // End a cut story at its last complete sentence (newspaper editing, no "शेष" jump).
 function trimToSentence(paragraphs) {
@@ -94,6 +96,8 @@ function splitParagraphs(paragraphs, pi, off) {
 }
 
 const textLen = (paras) => paras.reduce((n, p) => n + p.length, 0);
+// Smallest space that can show at least one complete "और खबरें" item.
+const MIN_MORE_SPACE = 120;
 
 function render(root, page, meta, pages) {
     flushSync(() => {
@@ -130,7 +134,7 @@ function fittingCount(container, selector, limitBottom, limitRight = Infinity) {
 async function loadAllFonts(host) {
     if (!document.fonts?.load) return;
     const cs = getComputedStyle(host);
-    const families = ['--font-epaper-head', '--font-epaper-serif', '--font-noto-devanagari']
+    const families = ['--font-epaper-head', '--font-epaper-body', '--font-noto-devanagari']
         .map((v) => cs.getPropertyValue(v).split(',')[0].trim())
         .filter(Boolean);
     const loads = [];
@@ -150,6 +154,7 @@ export async function computeLayout(basePages, reserveItems, meta, host) {
     const take = (n) => reserve.splice(0, n);
     const giveBack = (items) => { if (items.length) reserve.unshift(...items); };
     const cuts = {};
+    const slotChars = {}; // cut story -> characters that fit in its box (to pick a replacement that fits)
     const fills = {};
     const briefs = {};
     const blocks = [];
@@ -191,6 +196,13 @@ export async function computeLayout(basePages, reserveItems, meta, host) {
                     const pi = Number(spans[hit.span].dataset.pi);
                     const { visible, rest } = splitParagraphs(slot.story.paragraphs, pi, hit.off);
                     if (!rest.length) return;
+                    slotChars[slot.story._id] = textLen(visible);
+                    if (MAX_SHESH_PAGES === 0) {
+                        // No continuation page: end at the last full sentence now, so pass 2 can
+                        // close the small gap below with fillers like any story that fits.
+                        cuts[slot.story._id] = { paragraphs: trimToSentence(visible.length ? visible : ['']), trimmed: true };
+                        return;
+                    }
                     cuts[slot.story._id] = { paragraphs: visible.length ? visible : [''] };
                     blocks.push({ id: slot.story._id, item: slot.story, from: page.number, title: slot.story.title, paragraphs: rest, continued: false });
                 } else if (slot.kind === 'briefs') {
@@ -212,6 +224,11 @@ export async function computeLayout(basePages, reserveItems, meta, host) {
                         used += heights[k];
                         packed.push({ ...slot.items[k], briefCol: col });
                     }
+                    // Space left under each column: too small for an "और खबरें" list, so the items of that
+                    // column are spread over the full height instead (no empty band at the bottom).
+                    const colUsed = Array(nCols).fill(0);
+                    packed.forEach((it) => { colUsed[it.briefCol] += heights[packed.indexOf(it)]; });
+                    packed.forEach((it) => { it.briefSpread = colHeight - colUsed[it.briefCol] < MIN_MORE_SPACE; });
                     const fit = packed.length;
                     briefs[`${page.number}:${i}`] = packed;
                     const ownCount = page.slots[i].items.length;
@@ -236,6 +253,43 @@ export async function computeLayout(basePages, reserveItems, meta, host) {
                 }),
             };
             await renderPage(pass2, basePages);
+            // "संक्षेप में" columns with a small space left: lengthen their items sentence by sentence,
+            // measured right here, as long as the column still fits; what remains is spread between them.
+            pass2.slots.forEach((s, i) => {
+                if (s.kind !== 'briefs' || !s.fitted) return;
+                const grid = container.querySelector(`[data-briefs-fit="${page.number}:${i}"]`);
+                if (!grid) return;
+                const bottom = grid.getBoundingClientRect().bottom - 2;
+                grid.querySelectorAll('[data-brief-col]').forEach((colEl) => {
+                    const c = Number(colEl.dataset.briefCol);
+                    const items = s.items.filter((it) => it.briefCol === c);
+                    const els = Array.from(colEl.querySelectorAll('[data-brief-item]'));
+                    if (!items.length || !items[0].briefSpread || els.length !== items.length) return;
+                    const saved = colEl.style.justifyContent;
+                    colEl.style.justifyContent = 'flex-start';
+                    const fits = () => els[els.length - 1].getBoundingClientRect().bottom <= bottom;
+                    const nodes = els.map((el) => el.querySelector('[data-brief-text]')?.lastChild);
+                    const options = items.map((it) => briefOptions(it));
+                    const at = items.map(() => 0);
+                    for (let round = 0, grew = true; grew && round < 40; round++) {
+                        grew = false;
+                        items.forEach((it, n) => {
+                            const node = nodes[n];
+                            if (!node || node.nodeType !== 3 || at[n] + 1 >= options[n].length) return;
+                            const before = node.data;
+                            node.data = options[n][at[n] + 1];
+                            if (fits()) {
+                                at[n] += 1;
+                                it.briefLen = options[n][at[n]].length;
+                                grew = true;
+                            } else {
+                                node.data = before;
+                            }
+                        });
+                    }
+                    colEl.style.justifyContent = saved;
+                });
+            });
 
             pass2.slots.forEach((slot) => {
                 if (!slot.fillCandidates) return;
@@ -342,6 +396,7 @@ export async function computeLayout(basePages, reserveItems, meta, host) {
             queue = next;
         }
 
+        const overflow = queue.filter((b) => !b.brief).map((b) => b.id);
         // Text that found no room: the story ends at a full sentence on its own page instead,
         // and a block already started on a "शेष" page ends at a full sentence there.
         queue.forEach((b) => {
@@ -377,6 +432,7 @@ export async function computeLayout(basePages, reserveItems, meta, host) {
                 keep--;
             }
             keep = Math.max(keep, lastShesh.blocks.length);
+            giveBack(all.slice(keep).map((b) => b.item));
             lastShesh.blocks = all.slice(0, keep);
         }
 
@@ -430,7 +486,7 @@ export async function computeLayout(basePages, reserveItems, meta, host) {
             if (jumps[id] == null && !cuts[id].trimmed) cuts[id] = { paragraphs: trimToSentence(cuts[id].paragraphs), trimmed: true };
         });
 
-        return { cuts, jumps, fills, briefs, sheshPages };
+        return { cuts, jumps, fills, briefs, sheshPages, overflow, slotChars };
     } finally {
         root.unmount();
         container.remove();

@@ -2,9 +2,8 @@
 // Shared by the server page, the viewer, the layout engine and the admin form.
 
 export const EPAPER_DEFAULTS = {
-    autoFit: true, // try tighter type when the paper runs over its "शेष" page limit
-    storiesCount: 100, // stories loaded for the edition (pages + space fillers)
-    maxSheshPages: 4, // most continuation pages allowed
+    autoFit: true, // try slightly tighter type when stories have to be shortened to fit their page
+    storiesCount: 150, // stories loaded for the edition (pages + space fillers)
     bodySize: 13.5, // body text size, px on the 1240px page
     lineHeight: 1.5, // body line spacing
     headlineScale: 1, // multiplies every headline size
@@ -20,8 +19,7 @@ export const EPAPER_DEFAULTS = {
 
 // Allowed range for every number, used to clamp input and to draw the admin sliders.
 export const EPAPER_LIMITS = {
-    storiesCount: { min: 40, max: 150, step: 5 },
-    maxSheshPages: { min: 1, max: 6, step: 1 },
+    storiesCount: { min: 60, max: 250, step: 10 },
     bodySize: { min: 12, max: 16, step: 0.5 },
     lineHeight: { min: 1.3, max: 1.8, step: 0.05 },
     headlineScale: { min: 0.8, max: 1.3, step: 0.05 },

@@ -26,7 +26,6 @@ const SECTIONS = [
     ['lifestyle', 'जीवनशैली'],
 ];
 const SECTION_LABEL = Object.fromEntries(SECTIONS);
-const SECTION_RANK = Object.fromEntries(SECTIONS.map(([key], i) => [key, i]));
 const IGNORED_CATEGORIES = new Set(['superfast', 'featured', 'breaking', 'trending', 'top', 'latest']);
 
 // Many stories carry only tags like "breaking"; their section is then guessed from the headline.
@@ -137,8 +136,7 @@ const INNER = [
         briefs(6, 1, 1, 12, 6),
         slot(1, 6, 3, 4, { img: true }),
         slot(4, 6, 2, 4),
-        slot(1, 10, 2, 3),
-        slot(3, 10, 3, 3),
+        briefs(1, 10, 5, 3, 4),
     ],
     [
         slot(1, 1, 4, 5, { img: true, lead: true }),
@@ -154,8 +152,7 @@ const INNER = [
         slot(1, 5, 2, 5, { img: true }),
         slot(3, 5, 2, 5),
         slot(5, 5, 2, 5, { img: true }),
-        slot(1, 10, 3, 3),
-        briefs(4, 10, 3, 3, 3),
+        briefs(1, 10, 6, 3, 5),
     ],
 ];
 
@@ -182,6 +179,35 @@ export function briefText(item, max = 240) {
     const sentence = first.match(new RegExp(`^[\\s\\S]{30,${max}}?[।!?.](?=\\s|$)`));
     if (sentence) return sentence[0];
     return max >= 240 ? first.split(/(?<=[।!?.])\s/)[0] : '';
+}
+
+// Longer versions of a brief, each ending at a full sentence or paragraph: used to fill a column exactly.
+export function briefOptions(item, limit = 1000) {
+    const base = briefText(item);
+    const options = [base];
+    // The story text without a first paragraph that only repeats the headline.
+    const head = (item.title || '').slice(0, 18);
+    const paras = (item.paragraphs || []).map((p) => p.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    if (paras.length && head && paras[0].startsWith(head)) paras.shift();
+    let text = '';
+    for (const para of paras) {
+        const sentences = para.match(/[^।!?]+[।!?]+|[^।!?]+$/g) || [para];
+        for (const sentence of sentences) {
+            text = text ? `${text} ${sentence.trim()}` : sentence.trim();
+            if (text.length > limit) return options;
+            if (text.length > options[options.length - 1].length + 15) options.push(text);
+        }
+    }
+    return options;
+}
+
+// The longest brief version not over max characters (max set by the layout engine).
+export function briefLong(item, max) {
+    if (!max) return briefText(item);
+    const options = briefOptions(item);
+    let best = options[0];
+    for (const option of options) if (option.length <= max) best = option;
+    return best;
 }
 
 // One quotable sentence from inside the story, for a pull-quote box.
@@ -236,50 +262,76 @@ function makePage(kind, template, stories, fixedTitle) {
 
 const MAX_RESERVE = 30;
 
-// Returns the story pages plus a reserve of extra stories used to fill leftover space.
+// The paper always has exactly these 7 pages, in this order. Each page takes the stories of its
+// own sections first; a page that runs short is completed with the best remaining news.
+const PLAN = [
+    { kind: 'front', title: 'मुख पृष्ठ' },
+    { title: 'दिल्ली / हरियाणा / पंजाब', sections: ['delhi', 'haryana', 'punjab'], template: 0 },
+    { title: 'देश-प्रदेश', sections: ['national', 'politics', 'misc', 'education', 'jobs', 'religion', 'lifestyle'], template: 1 },
+    { title: 'विविध / संपादकीय', last: true },
+    { title: 'कारोबार / विदेश', sections: ['business', 'international'], template: 2 },
+    { title: 'टेक्नोलॉजी', sections: ['technology', 'tech'], template: 0 },
+    { title: 'खेल / मनोरंजन', sections: ['sports', 'entertainment'], template: 1 },
+];
+export const EDITION_PAGES = PLAN.length;
+
+// Returns the 7 pages plus a reserve of unused stories that fills leftover space.
+// A raw story prepared for the paper: its section, and no opening paragraph that repeats the headline.
+export const toEditionItem = (n) => dropTitleEcho({ ...n, section: primaryCategory(n) });
+
 export function buildEdition(news, { hasRashifal = false, showSudoku = true, softNewsOnFront = false, showAds = false } = {}) {
-    const all = (news || []).filter((n) => n && n.title).map((n) => dropTitleEcho({ ...n, section: primaryCategory(n) }));
-    const reserveCount = Math.min(MAX_RESERVE, Math.max(0, Math.floor((all.length - 20) / 3)));
-    const items = all.slice(0, all.length - reserveCount);
-    const reserve = all.slice(all.length - reserveCount);
+    const all = (news || []).filter((n) => n && n.title).map(toEditionItem);
     const lastTemplate = LAST.map((s) => {
         if (s.kind === 'rashifal' && !hasRashifal) return briefs(s.c, s.r, s.w, s.h, 5);
         if (s.kind === 'sudoku' && !showSudoku) return briefs(s.c, s.r, s.w, s.h, 5);
         return s;
     });
-    const frontCap = capacity(FRONT);
-    const lastCap = capacity(lastTemplate);
+    // Without advertisers, the ad space carries news instead.
+    // (the "संक्षेप में" box next to it widens into that space).
+    const innerTemplate = (i) => {
+        if (showAds) return INNER[i];
+        const ad = INNER[i].find((s) => s.kind === 'ad');
+        if (!ad) return INNER[i];
+        return INNER[i]
+            .filter((s) => s !== ad)
+            .map((s) => (s.kind === 'briefs' && s.r === ad.r && s.c + s.w === ad.c ? { ...s, w: s.w + ad.w, count: s.count + 1 } : s));
+    };
 
-    // The front page carries the most important news; the lead is the strongest story with a photo.
-    const ranked = softNewsOnFront
-        ? items.map((item, i) => ({ item, i, v: 0 })) // latest first, whatever the topic
-        : items.map((item, i) => ({ item, i, v: newsValue(item) })).sort((a, b) => b.v - a.v || a.i - b.i);
-    const frontPicked = ranked.slice(0, frontCap).map((x) => x.item);
-    const leadIdx = frontPicked.findIndex((x) => x.image);
-    if (leadIdx > 0) frontPicked.unshift(frontPicked.splice(leadIdx, 1)[0]);
-    const front = frontPicked;
-    const onFront = new Set(front);
-    // Inner pages are grouped section-wise like a printed paper (stable within a section).
-    const rest = items
-        .filter((item) => !onFront.has(item))
-        .map((item, i) => ({ item, i, rank: SECTION_RANK[item.section] ?? 99 }))
-        .sort((a, b) => a.rank - b.rank || a.i - b.i)
-        .map((x) => x.item);
+    const used = new Set();
+    const take = (list, n) => {
+        const picked = list.filter((item) => !used.has(item)).slice(0, n);
+        picked.forEach((item) => used.add(item));
+        return picked;
+    };
+    // Best news first (soft news last unless the admin allows it on the front).
+    const byValue = softNewsOnFront
+        ? all.slice()
+        : all.map((item, i) => ({ item, i, v: newsValue(item) })).sort((a, b) => b.v - a.v || a.i - b.i).map((x) => x.item);
 
-    const pages = [makePage('front', FRONT, front, 'मुख पृष्ठ')];
-    let cursor = 0;
-    let t = 0;
-    while (rest.length - cursor > lastCap && pages.length < MAX_PAGES - 3) {
-        const base = INNER[t++ % INNER.length];
-        // Without advertisers, the ad space carries news instead.
-        const template = showAds ? base : base.map((s) => (s.kind === 'ad' ? { ...s, kind: 'story' } : s));
-        const chunk = rest.slice(cursor, cursor + capacity(template));
-        cursor += chunk.length;
-        pages.push(makePage('inner', template, chunk));
-    }
-    if (rest.length > 0 || hasRashifal || showSudoku) {
-        pages.push(makePage('last', lastTemplate, rest.slice(cursor, cursor + lastCap), 'विविध'));
-    }
+    // Front page: the most important news; the lead is the strongest story with a photo.
+    const front = take(byValue, capacity(FRONT));
+    const leadIdx = front.findIndex((x) => x.image);
+    if (leadIdx > 0) front.unshift(front.splice(leadIdx, 1)[0]);
+
+    // Section pages take their own stories (latest first) before anything else.
+    const pageStories = PLAN.map((plan) => {
+        if (plan.kind === 'front' || plan.last) return [];
+        const own = all.filter((item) => plan.sections.includes(item.section));
+        return take(own, capacity(innerTemplate(plan.template)));
+    });
+    // Short pages are completed with the best remaining news, in page order.
+    PLAN.forEach((plan, i) => {
+        if (plan.kind === 'front' || plan.last) return;
+        const missing = capacity(innerTemplate(plan.template)) - pageStories[i].length;
+        if (missing > 0) pageStories[i].push(...take(byValue, missing));
+    });
+
+    const pages = PLAN.map((plan, i) => {
+        if (plan.kind === 'front') return makePage('front', FRONT, front, plan.title);
+        if (plan.last) return makePage('last', lastTemplate, take(byValue, capacity(lastTemplate)), plan.title);
+        return makePage('inner', innerTemplate(plan.template), pageStories[i], plan.title);
+    });
+    const reserve = all.filter((item) => !used.has(item)).slice(0, MAX_RESERVE);
     return { pages: pages.map((p, i) => ({ ...p, number: i + 1 })), reserve };
 }
 

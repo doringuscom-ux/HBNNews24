@@ -4,7 +4,7 @@ import { flushSync } from 'react-dom';
 import { ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Download, X, Scissors, ExternalLink, FileText } from 'lucide-react';
 import EpaperPage, { CuttingFront, authorName } from '@/components/epaper/EpaperPage';
 import { computeLayout } from '@/components/epaper/layoutEngine';
-import { buildEdition, assembleEdition, PAGE_W, PAGE_H, BRAND, formatEditionDate, fileDate, dayNumber, sectionLabel } from '@/components/epaper/edition';
+import { buildEdition, assembleEdition, toEditionItem, textLength, PAGE_W, PAGE_H, BRAND, formatEditionDate, fileDate, dayNumber, sectionLabel } from '@/components/epaper/edition';
 import { renderNodes, waitForImages, downloadBlob, safeFileName } from '@/components/epaper/capture';
 import { imagesToPdf } from '@/components/epaper/pdf';
 import { generateClassicCutting } from '@/components/epaper/cutting';
@@ -39,12 +39,13 @@ export default function Epaper({ initialNews = [], initialSuvichar, initialPanch
     const hasRashifal = settings.showRashifal && initialRashifal.length > 0;
     const edition = useMemo(
         () => buildEdition(news, { hasRashifal, showSudoku: settings.showSudoku, softNewsOnFront: settings.softNewsOnFront, showAds: settings.showAds }),
-        [news, hasRashifal, settings.showSudoku, settings.softNewsOnFront],
+        [news, hasRashifal, settings.showSudoku, settings.softNewsOnFront, settings.showAds],
     );
     const basePages = edition.pages;
     const [layout, setLayout] = useState(null);
     const [layoutFailed, setLayoutFailed] = useState(false);
-    const pages = useMemo(() => assembleEdition(basePages, layout), [basePages, layout]);
+    // The layout may have swapped stories (to keep every story complete), so it carries its own pages.
+    const pages = useMemo(() => assembleEdition(layout?.basePages || basePages, layout), [basePages, layout]);
     const baseMeta = useMemo(() => ({
         dateText: formatEditionDate(editionDate),
         suvichar: initialSuvichar || DEFAULT_SUVICHAR,
@@ -53,7 +54,7 @@ export default function Epaper({ initialNews = [], initialSuvichar, initialPanch
         puzzleSeed: dayNumber(editionDate),
     }), [editionDate, initialSuvichar, initialPanchang, initialRashifal, hasRashifal]);
     // Auto-fit may have tightened the type a little; pages are always drawn with the settings they were measured with.
-    const meta = useMemo(() => ({ ...baseMeta, settings: layout?.settings || settings }), [baseMeta, layout, settings]);
+    const meta = useMemo(() => ({ ...baseMeta, settings: layout?.settings || settings, moreNews: layout?.moreNews || [] }), [baseMeta, layout, settings]);
     const PAPER = paperColor(settings);
 
     const [pageIdx, setPageIdx] = useState(0);
@@ -91,20 +92,73 @@ export default function Epaper({ initialNews = [], initialSuvichar, initialPanch
                 if (document.fonts?.ready) await document.fonts.ready;
                 await new Promise((r) => requestAnimationFrame(r));
                 if (cancelled || !measureHostRef.current) return;
-                const steps = settings.autoFit ? AUTO_FIT_STEPS : AUTO_FIT_STEPS.slice(0, 1);
-                let best = null;
-                for (const step of steps) {
-                    const trial = {
-                        ...settings,
-                        bodySize: Math.max(EPAPER_LIMITS.bodySize.min, settings.bodySize + step.size),
-                        lineHeight: Math.max(EPAPER_LIMITS.lineHeight.min, +(settings.lineHeight + step.line).toFixed(2)),
-                    };
-                    const result = await computeLayout(basePages, edition.reserve, { ...baseMeta, settings: trial }, measureHostRef.current);
+                const withStep = (step) => ({
+                    ...settings,
+                    bodySize: Math.max(EPAPER_LIMITS.bodySize.min, settings.bodySize + step.size),
+                    lineHeight: Math.max(EPAPER_LIMITS.lineHeight.min, +(settings.lineHeight + step.line).toFixed(2)),
+                });
+                const run = async (ed, trial) => {
+                    const result = await computeLayout(ed.pages, ed.reserve, { ...baseMeta, settings: trial }, measureHostRef.current);
+                    return { ...result, settings: trial, basePages: ed.pages };
+                };
+                // Every story must be complete: what does not fit on its page continues on the one
+                // "शेष" page. First try slightly tighter type (auto-fit), then leave out the stories
+                // whose rest found no room and lay the paper out again with other news in their place.
+                let trial = withStep(AUTO_FIT_STEPS[0]);
+                let best = await run(edition, trial);
+                if (cancelled) return;
+                if (best.overflow.length && settings.autoFit) {
+                    const tighter = await run(edition, withStep(AUTO_FIT_STEPS[1]));
                     if (cancelled) return;
-                    result.settings = trial;
-                    if (!best || result.sheshPages.length < best.sheshPages.length) best = result;
-                    if (result.sheshPages.length <= settings.maxSheshPages) break;
+                    if (tighter.overflow.length < best.overflow.length) {
+                        best = tighter;
+                        trial = tighter.settings;
+                    }
                 }
+                // Stories whose rest found no room on the "शेष" page are swapped for the longest
+                // unused story that fits completely in the same box (same section first), and the
+                // paper is laid out again. Usually one or two rounds are enough.
+                let pagesNow = best.basePages;
+                const dropped = new Set();
+                for (let attempt = 0; attempt < 4 && best.overflow.length; attempt++) {
+                    const onPage = new Set();
+                    pagesNow.forEach((pg) => pg.slots.forEach((sl) => {
+                        if (sl.story) onPage.add(sl.story._id);
+                        (sl.items || []).forEach((it) => onPage.add(it._id));
+                    }));
+                    best.overflow.forEach((id) => dropped.add(id));
+                    const pool = news.filter((n) => !onPage.has(n._id) && !dropped.has(n._id)).map(toEditionItem);
+                    const overflowIds = new Set(best.overflow);
+                    const pick = (slot) => {
+                        const room = (best.slotChars[slot.story._id] || 600) * 0.88;
+                        const fits = pool.filter((n) => textLength(n) <= room && (!slot.img || n.image || !pool.some((m) => m.image)));
+                        const ranked = fits.sort((a, b) => (b.section === slot.story.section) - (a.section === slot.story.section) || textLength(b) - textLength(a));
+                        const chosen = ranked[0];
+                        if (chosen) pool.splice(pool.indexOf(chosen), 1);
+                        return chosen;
+                    };
+                    pagesNow = pagesNow.map((pg) => ({
+                        ...pg,
+                        slots: pg.slots.map((sl) => {
+                            if (!sl.story || !overflowIds.has(sl.story._id)) return sl;
+                            const story = pick(sl);
+                            // No unused story fits this box: it becomes a "संक्षेप में" box (complete short items).
+                            return story ? { ...sl, story } : { ...sl, kind: 'briefs', count: 0, items: [], story: undefined };
+                        }),
+                    }));
+                    best = await run({ pages: pagesNow, reserve: pool }, trial);
+                    if (cancelled) return;
+                }
+                // "और खबरें" lists: every story that is not printed anywhere in the paper.
+                const printed = new Set();
+                best.basePages.forEach((pg) => pg.slots.forEach((sl) => {
+                    if (sl.story) printed.add(sl.story._id);
+                    (sl.items || []).forEach((it) => printed.add(it._id));
+                }));
+                Object.values(best.briefs).forEach((items) => items.forEach((it) => printed.add(it._id)));
+                Object.values(best.fills).forEach((f) => (f.fillers || []).forEach((it) => printed.add(it._id)));
+                best.sheshPages.forEach((sp) => sp.blocks.forEach((bl) => bl.item && printed.add(bl.item._id)));
+                best.moreNews = news.filter((n) => !printed.has(n._id)).map(toEditionItem).slice(0, 80);
                 if (!cancelled) setLayout(best);
             } catch (error) {
                 console.error('E-paper layout failed:', error);
@@ -112,7 +166,7 @@ export default function Epaper({ initialNews = [], initialSuvichar, initialPanch
             }
         })();
         return () => { cancelled = true; };
-    }, [basePages, edition.reserve, baseMeta, settings]);
+    }, [edition, news, hasRashifal, baseMeta, settings]);
 
     // Fit the fixed-size page to the available width.
     useEffect(() => {
