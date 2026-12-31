@@ -164,6 +164,102 @@ const LAST = [
     slot(5, 7, 2, 6, { kind: 'rashifal' }),
 ];
 
+// ---------- Paid ads: cut the ad's rectangle out of a page template ----------
+// Every box the ad overlaps is split into the parts left above, below, left and right of it.
+// The biggest part keeps the box's role; the other parts carry stories or briefs, so the page
+// stays full and the news simply flows around the ad.
+function reshape(orig, p, keepsRole) {
+    const area = p.w * p.h;
+    if (orig.kind === 'paid') return null; // two ads overlap: the later one wins
+    if (keepsRole && orig.kind === 'briefs') return briefs(p.c, p.r, p.w, p.h, Math.max(1, Math.round((orig.count * area) / (orig.w * orig.h))));
+    if (keepsRole && ['index', 'sudoku', 'rashifal'].includes(orig.kind) && p.w === orig.w && p.h >= Math.ceil(orig.h * 0.75)) return { ...orig, r: p.r, h: p.h };
+    if (keepsRole && orig.kind === 'story' && p.h >= 2 && (p.w >= 2 || p.h >= 4)) {
+        return slot(p.c, p.r, p.w, p.h, { img: !!orig.img && p.h >= 4, lead: !!orig.lead && p.w >= 4 && p.h >= 3 });
+    }
+    if (p.w >= 2 && p.h >= 3) return slot(p.c, p.r, p.w, p.h, { img: p.h >= 4 });
+    return briefs(p.c, p.r, p.w, p.h, Math.max(1, Math.round(area / 2)));
+}
+
+// The parts of box S left around the ad A: try cutting rows first and columns first, keep the
+// way that leaves fewer one-row strips and the biggest main part.
+function piecesAround(S, A, s) {
+    const rowsFirst = [];
+    if (S.r < A.r) rowsFirst.push({ c: S.c, r: S.r, w: s.w, h: A.r - S.r });
+    if (S.r2 > A.r2) rowsFirst.push({ c: S.c, r: A.r2 + 1, w: s.w, h: S.r2 - A.r2 });
+    const top = Math.max(S.r, A.r);
+    const height = Math.min(S.r2, A.r2) - top + 1;
+    if (S.c < A.c) rowsFirst.push({ c: S.c, r: top, w: A.c - S.c, h: height });
+    if (S.c2 > A.c2) rowsFirst.push({ c: A.c2 + 1, r: top, w: S.c2 - A.c2, h: height });
+
+    const colsFirst = [];
+    if (S.c < A.c) colsFirst.push({ c: S.c, r: S.r, w: A.c - S.c, h: s.h });
+    if (S.c2 > A.c2) colsFirst.push({ c: A.c2 + 1, r: S.r, w: S.c2 - A.c2, h: s.h });
+    const left = Math.max(S.c, A.c);
+    const width = Math.min(S.c2, A.c2) - left + 1;
+    if (S.r < A.r) colsFirst.push({ c: left, r: S.r, w: width, h: A.r - S.r });
+    if (S.r2 > A.r2) colsFirst.push({ c: left, r: A.r2 + 1, w: width, h: S.r2 - A.r2 });
+
+    const score = (list) => [list.filter((q) => q.h === 1).length, -Math.max(0, ...list.map((q) => q.w * q.h))];
+    const [a1, a2] = score(rowsFirst);
+    const [b1, b2] = score(colsFirst);
+    const best = b1 < a1 || (b1 === a1 && b2 < a2) ? colsFirst : rowsFirst;
+    return best.sort((x, y) => y.w * y.h - x.w * x.h);
+}
+
+// A one-row strip is too thin for news: the boxes right above it (or below it) that exactly span
+// its columns grow by that row instead, and the strip disappears.
+function mergeStrips(slots) {
+    let list = slots.slice();
+    const tiles = (group, strip) => {
+        if (!group.length || group.some((o) => o.kind === 'paid' || o.c < strip.c || o.c + o.w > strip.c + strip.w)) return false;
+        return group.reduce((n, o) => n + o.w, 0) === strip.w;
+    };
+    for (let guard = 0; guard < 20; guard++) {
+        const strip = list.find((o) => o.piece && o.kind !== 'paid' && o.h === 1);
+        if (!strip) break;
+        const inCols = (o) => o !== strip && o.c + o.w > strip.c && o.c < strip.c + strip.w;
+        const above = list.filter((o) => inCols(o) && o.r + o.h === strip.r);
+        const below = list.filter((o) => inCols(o) && o.r === strip.r + 1);
+        let grow = null;
+        if (tiles(above, strip)) grow = (o) => ({ ...o, h: o.h + 1 });
+        else if (tiles(below, strip)) grow = (o) => ({ ...o, r: o.r - 1, h: o.h + 1 });
+        if (!grow) {
+            strip.piece = false; // nothing to join: it stays a small "संक्षेप में" box
+            continue;
+        }
+        const group = tiles(above, strip) ? above : below;
+        list = list.filter((o) => o !== strip).map((o) => {
+            if (!group.includes(o)) return o;
+            const g = grow(o);
+            if (g.kind === 'briefs') g.count = o.count + Math.max(1, Math.round(o.w / 2));
+            if (g.kind === 'story' && !g.img && g.h >= 4) g.img = true;
+            return g;
+        });
+    }
+    return list;
+}
+
+function carveAd(template, ad) {
+    const A = { c: ad.c, r: ad.r, c2: ad.c + ad.w - 1, r2: ad.r + ad.h - 1 };
+    const out = [];
+    template.forEach((s) => {
+        const S = { c: s.c, r: s.r, c2: s.c + s.w - 1, r2: s.r + s.h - 1 };
+        if (S.c2 < A.c || S.c > A.c2 || S.r2 < A.r || S.r > A.r2) {
+            out.push(s);
+            return;
+        }
+        piecesAround(S, A, s).forEach((piece, k) => {
+            const next = reshape(s, piece, k === 0);
+            if (next) out.push({ ...next, piece: true });
+        });
+    });
+    out.push({ c: A.c, r: A.r, w: ad.w, h: ad.h, kind: 'paid', ad });
+    // Boxes in reading order (top to bottom, left to right), like the original templates.
+    return mergeStrips(out).map(({ piece, ...rest }) => rest).sort((x, y) => x.r - y.r || x.c - y.c);
+}
+
+const withAds = (template, ads) => ads.reduce(carveAd, template);
+
 const storySlots = (template) => template.filter((s) => s.kind === 'story').length;
 const briefSlots = (template) => template.reduce((n, s) => n + (s.kind === 'briefs' ? s.count : 0), 0);
 const capacity = (template) => storySlots(template) + briefSlots(template);
@@ -274,12 +370,14 @@ const PLAN = [
     { title: 'खेल / मनोरंजन', sections: ['sports', 'entertainment'], template: 1 },
 ];
 export const EDITION_PAGES = PLAN.length;
+export const EDITION_PAGE_TITLES = PLAN.map((plan) => plan.title);
 
 // Returns the 7 pages plus a reserve of unused stories that fills leftover space.
 // A raw story prepared for the paper: its section, and no opening paragraph that repeats the headline.
 export const toEditionItem = (n) => dropTitleEcho({ ...n, section: primaryCategory(n) });
 
-export function buildEdition(news, { hasRashifal = false, showSudoku = true, softNewsOnFront = false, showAds = false } = {}) {
+// ads: the paid ads of the day (activeAds), each placed on its page; the news flows around them.
+export function buildEdition(news, { hasRashifal = false, showSudoku = true, softNewsOnFront = false, showAds = false, ads = [] } = {}) {
     const all = (news || []).filter((n) => n && n.title).map(toEditionItem);
     const lastTemplate = LAST.map((s) => {
         if (s.kind === 'rashifal' && !hasRashifal) return briefs(s.c, s.r, s.w, s.h, 5);
@@ -288,7 +386,8 @@ export function buildEdition(news, { hasRashifal = false, showSudoku = true, sof
     });
     // Without advertisers, the ad space carries news instead.
     // (the "संक्षेप में" box next to it widens into that space).
-    const innerTemplate = (i) => {
+    const adsOn = (pageNumber) => ads.filter((ad) => ad.page === pageNumber);
+    const houseTemplate = (i) => {
         if (showAds) return INNER[i];
         const ad = INNER[i].find((s) => s.kind === 'ad');
         if (!ad) return INNER[i];
@@ -296,6 +395,11 @@ export function buildEdition(news, { hasRashifal = false, showSudoku = true, sof
             .filter((s) => s !== ad)
             .map((s) => (s.kind === 'briefs' && s.r === ad.r && s.c + s.w === ad.c ? { ...s, w: s.w + ad.w, count: s.count + 1 } : s));
     };
+    const pageTemplate = PLAN.map((plan, i) => {
+        if (plan.kind === 'front') return withAds(FRONT, adsOn(i + 1));
+        if (plan.last) return withAds(lastTemplate, adsOn(i + 1));
+        return withAds(houseTemplate(plan.template), adsOn(i + 1));
+    });
 
     const used = new Set();
     const take = (list, n) => {
@@ -309,27 +413,27 @@ export function buildEdition(news, { hasRashifal = false, showSudoku = true, sof
         : all.map((item, i) => ({ item, i, v: newsValue(item) })).sort((a, b) => b.v - a.v || a.i - b.i).map((x) => x.item);
 
     // Front page: the most important news; the lead is the strongest story with a photo.
-    const front = take(byValue, capacity(FRONT));
+    const front = take(byValue, capacity(pageTemplate[0]));
     const leadIdx = front.findIndex((x) => x.image);
     if (leadIdx > 0) front.unshift(front.splice(leadIdx, 1)[0]);
 
     // Section pages take their own stories (latest first) before anything else.
-    const pageStories = PLAN.map((plan) => {
+    const pageStories = PLAN.map((plan, i) => {
         if (plan.kind === 'front' || plan.last) return [];
         const own = all.filter((item) => plan.sections.includes(item.section));
-        return take(own, capacity(innerTemplate(plan.template)));
+        return take(own, capacity(pageTemplate[i]));
     });
     // Short pages are completed with the best remaining news, in page order.
     PLAN.forEach((plan, i) => {
         if (plan.kind === 'front' || plan.last) return;
-        const missing = capacity(innerTemplate(plan.template)) - pageStories[i].length;
+        const missing = capacity(pageTemplate[i]) - pageStories[i].length;
         if (missing > 0) pageStories[i].push(...take(byValue, missing));
     });
 
     const pages = PLAN.map((plan, i) => {
-        if (plan.kind === 'front') return makePage('front', FRONT, front, plan.title);
-        if (plan.last) return makePage('last', lastTemplate, take(byValue, capacity(lastTemplate)), plan.title);
-        return makePage('inner', innerTemplate(plan.template), pageStories[i], plan.title);
+        if (plan.kind === 'front') return makePage('front', pageTemplate[i], front, plan.title);
+        if (plan.last) return makePage('last', pageTemplate[i], take(byValue, capacity(pageTemplate[i])), plan.title);
+        return makePage('inner', pageTemplate[i], pageStories[i], plan.title);
     });
     const reserve = all.filter((item) => !used.has(item)).slice(0, MAX_RESERVE);
     return { pages: pages.map((p, i) => ({ ...p, number: i + 1 })), reserve };

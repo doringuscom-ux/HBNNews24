@@ -9,7 +9,10 @@ import { renderNodes, waitForImages, downloadBlob, safeFileName } from '@/compon
 import { imagesToPdf } from '@/components/epaper/pdf';
 import { generateClassicCutting } from '@/components/epaper/cutting';
 import { optimizeImage } from '@/utils/imageOptimizer';
-import { normalizeSettings, AUTO_FIT_STEPS, EPAPER_LIMITS, paperColor } from '@/components/epaper/settings';
+import { normalizeSettings, AUTO_FIT_STEPS, EPAPER_LIMITS, paperColor, activeAds } from '@/components/epaper/settings';
+
+// The edition's day as YYYY-MM-DD in Indian time (ads run "until" a day).
+const isoDay = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
 
 const ZOOMS = [1, 1.25, 1.5, 2, 2.5, 3];
 const DEFAULT_SUVICHAR = 'मंजिलें क्या हैं, रास्ता क्या है? हौसला हो तो फासला क्या है?';
@@ -38,8 +41,11 @@ export default function Epaper({ initialNews = [], initialSuvichar, initialPanch
     const news = useMemo(() => initialNews.slice(0, settings.storiesCount), [initialNews, settings.storiesCount]);
     const hasRashifal = settings.showRashifal && initialRashifal.length > 0;
     const edition = useMemo(
-        () => buildEdition(news, { hasRashifal, showSudoku: settings.showSudoku, softNewsOnFront: settings.softNewsOnFront, showAds: settings.showAds }),
-        [news, hasRashifal, settings.showSudoku, settings.softNewsOnFront, settings.showAds],
+        () => buildEdition(news, {
+            hasRashifal, showSudoku: settings.showSudoku, softNewsOnFront: settings.softNewsOnFront, showAds: settings.showAds,
+            ads: activeAds(settings.ads, isoDay(editionDate)),
+        }),
+        [news, hasRashifal, settings.showSudoku, settings.softNewsOnFront, settings.showAds, settings.ads, editionDate],
     );
     const basePages = edition.pages;
     const [layout, setLayout] = useState(null);
@@ -183,14 +189,21 @@ export default function Epaper({ initialNews = [], initialSuvichar, initialPanch
         const next = Math.max(0, Math.min(total - 1, i));
         setPageIdx(next);
         setMenuOpen(false);
+        // A new page always opens at its top (and left edge when zoomed), wherever the reader was.
         const top = topRef.current;
-        if (top && top.getBoundingClientRect().top < 0) top.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (top && top.getBoundingClientRect().top < 76) top.scrollIntoView({ behavior: 'auto', block: 'start' });
+        if (viewportRef.current) viewportRef.current.scrollLeft = 0;
     }, [total]);
 
-    // Keep the active thumbnail in view.
+    // Keep the active thumbnail in view: scroll the thumbnail strip sideways only, never the page,
+    // or the window would jump down to the strip.
     useEffect(() => {
-        const thumb = thumbsRef.current?.querySelector(`[data-thumb="${pageIdx}"]`);
-        thumb?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+        const strip = thumbsRef.current;
+        const thumb = strip?.querySelector(`[data-thumb="${pageIdx}"]`);
+        if (!strip || !thumb) return;
+        const sr = strip.getBoundingClientRect();
+        const tr = thumb.getBoundingClientRect();
+        strip.scrollTo({ left: strip.scrollLeft + (tr.left - sr.left) - (strip.clientWidth - tr.width) / 2, behavior: 'smooth' });
     }, [pageIdx]);
 
     useEffect(() => {

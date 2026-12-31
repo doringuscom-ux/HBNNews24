@@ -396,6 +396,31 @@ function HouseAd({ settings, meta, seed }) {
     );
 }
 
+// Paid ad placed by the admin: the advertiser's image, fitted into its box without cropping.
+function PaidAd({ ad }) {
+    const image = (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+            src={optimizeImage(ad.image, Math.min(1240, ad.w * 2 * 200))}
+            alt={ad.title || 'विज्ञापन'}
+            crossOrigin={ad.image.includes('res.cloudinary.com') ? 'anonymous' : undefined}
+            decoding="async"
+            draggable={false}
+            style={{ display: 'block', width: '100%', height: '100%', objectFit: 'contain' }}
+        />
+    );
+    return (
+        <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+            <div style={{ fontFamily: HEAD, fontSize: 9.5, letterSpacing: '0.3em', color: '#8a8378', textAlign: 'center', flexShrink: 0, marginBottom: 2 }}>विज्ञापन</div>
+            <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
+                {ad.link ? (
+                    <a href={ad.link} target="_blank" rel="sponsored noopener noreferrer" style={{ display: 'block', width: '100%', height: '100%' }}>{image}</a>
+                ) : image}
+            </div>
+        </div>
+    );
+}
+
 function RashifalBox({ signs }) {
     return (
         <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
@@ -549,6 +574,7 @@ export default function EpaperPage({ page, pages, meta, onOpen, onJump, interact
             case 'index': return <IndexBox pages={pages} onJump={onJump} meta={meta} />;
             case 'sudoku': return <NewspaperGame seed={meta.puzzleSeed} interactive={interactive} />;
             case 'rashifal': return <RashifalBox signs={meta.rashifal} />;
+            case 'paid': return <PaidAd ad={slot.ad} />;
             default: return <HouseAd settings={settings} meta={meta} seed={page.number + i} />;
         }
     };

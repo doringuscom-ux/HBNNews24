@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Wand2, Save, RotateCcw, ExternalLink, Loader2 } from 'lucide-react';
 import { EPAPER_DEFAULTS, EPAPER_LIMITS, normalizeSettings } from '@/components/epaper/settings';
+import EpaperAdsEditor from './EpaperAdsEditor';
 
 // Admin "E-Paper Layout": adjust size/spacing/content of the e-paper with a live preview.
 // Changes show in the preview immediately; "Save" makes them live on /epaper.
@@ -105,7 +106,7 @@ export default function EpaperLayoutPanel() {
                 <div className="flex flex-wrap gap-2">
                     <button
                         type="button"
-                        onClick={() => { setMessage(null); setSettings({ ...EPAPER_DEFAULTS }); }}
+                        onClick={() => { setMessage(null); setSettings((prev) => ({ ...EPAPER_DEFAULTS, ads: prev.ads })); }}
                         className="flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 text-white font-bold hover:bg-indigo-700"
                         title="सब कुछ सबसे अच्छी (default) सेटिंग पर, Auto-fit चालू"
                     >
@@ -178,6 +179,8 @@ export default function EpaperLayoutPanel() {
                         </div>
                     </div>
                 </section>
+
+                <EpaperAdsEditor ads={settings.ads} onChange={(ads) => update('ads', ads)} />
 
                 {settings.showAds && <section className="space-y-3">
                     <h3 className="font-bold text-gray-800 border-b pb-2">विज्ञापन बॉक्स का टेक्स्ट</h3>
